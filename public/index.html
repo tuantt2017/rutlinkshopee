@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Rút Gọn Link Shopee - Hiển Thị Đẹp Trên Facebook</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+  <div class="container">
+    <header class="header">
+      <div class="badge">Tối ưu cho Facebook & Zalo</div>
+      <h1>Rút Gọn Link Shopee</h1>
+      <p class="subtitle">Tự động giữ nguyên <strong>Hình ảnh, Tiêu đề & Mô tả</strong> sản phẩm khi chia sẻ lên Facebook</p>
+    </header>
+
+    <main class="card">
+      <div class="form-group">
+        <label for="originalUrl">Dán link sản phẩm Shopee của bạn vào đây:</label>
+        <div class="input-with-button">
+          <input 
+            type="url" 
+            id="originalUrl" 
+            placeholder="https://shopee.vn/... hoặc https://s.shopee.vn/..." 
+            required
+            autocomplete="off"
+          >
+          <button type="button" id="btnPreview" class="btn btn-secondary">
+            <span class="btn-text">Lấy tin</span>
+          </button>
+        </div>
+        <small class="hint">Hỗ trợ link web, link app (s.shopee.vn), link affiliate tiếp thị liên kết.</small>
+      </div>
+
+      <!-- Khung xem trước thông tin sản phẩm -->
+      <div id="previewCard" class="preview-box hidden">
+        <div class="preview-header">
+          <span>Xem trước thẻ hiển thị trên Facebook</span>
+          <button type="button" id="btnEditToggle" class="link-btn">Chỉnh sửa</button>
+        </div>
+        <div class="preview-content">
+          <div class="preview-image-wrapper">
+            <img id="previewImg" src="" alt="Ảnh sản phẩm">
+          </div>
+          <div class="preview-info">
+            <h3 id="previewTitle">Tên sản phẩm</h3>
+            <p id="previewDesc">Mô tả sản phẩm</p>
+            <span class="preview-site">SHOPEE.VN</span>
+          </div>
+        </div>
+
+        <!-- Khung chỉnh sửa thủ công nếu muốn sửa ảnh/tên -->
+        <div id="editFields" class="edit-fields hidden">
+          <div class="form-group">
+            <label>Tiêu đề hiển thị:</label>
+            <input type="text" id="editTitle">
+          </div>
+          <div class="form-group">
+            <label>Link ảnh đại diện (Thumbnail URL):</label>
+            <input type="url" id="editImage">
+          </div>
+          <div class="form-group">
+            <label>Mô tả / Giá bán:</label>
+            <input type="text" id="editDesc">
+          </div>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="customCode">Mã rút gọn tùy chọn (không bắt buộc):</label>
+        <div class="alias-input">
+          <span class="domain-prefix" id="domainPrefix">shopee/</span>
+          <input type="text" id="customCode" placeholder="ao-thun-hot (để trống nếu muốn sinh tự động)">
+        </div>
+      </div>
+
+      <button type="button" id="btnShorten" class="btn btn-primary btn-block">
+        Rút Gọn Link Ngay
+      </button>
+
+      <!-- Khung kết quả sau khi tạo link -->
+      <div id="resultBox" class="result-box hidden">
+        <h3>🎉 Link rút gọn của bạn đã sẵn sàng!</h3>
+        <div class="result-input-group">
+          <input type="text" id="shortenedUrl" readonly>
+          <button type="button" id="btnCopy" class="btn btn-primary">Sao Chép</button>
+        </div>
+        <div class="result-actions">
+          <a id="btnTestLink" href="#" target="_blank" class="action-link">Thử click link ↗</a>
+          <a id="btnFbDebugger" href="#" target="_blank" class="action-link">Kiểm tra trên Facebook Debugger ↗</a>
+        </div>
+      </div>
+    </main>
+
+    <!-- Khung sản phẩm tiếp thị liên kết Shopee cho người dùng bấm mua -->
+    <section id="affiliateSection" class="affiliate-section hidden">
+      <div class="section-title-wrap">
+        <h2>🔥 Sản Phẩm Shopee Nổi Bật Hôm Nay</h2>
+        <p>Ưu đãi giá tốt, miễn phí vận chuyển trên Shopee</p>
+      </div>
+      <div id="affiliateGrid" class="affiliate-grid">
+        <!-- Render danh sách sản phẩm qua JavaScript -->
+      </div>
+    </section>
+
+    <footer class="footer">
+      <p>Hệ thống rút gọn link chuyển hướng tự động sang Shopee.</p>
+    </footer>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

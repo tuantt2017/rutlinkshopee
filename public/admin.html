@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bảng Quản Trị Hệ Thống - Admin</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body class="admin-page">
+  <div class="container container-wide">
+    <header class="header admin-header">
+      <div>
+        <h1>Bảng Quản Trị Hệ Thống</h1>
+        <p class="subtitle">Quản lý link rút gọn & Sản phẩm tiếp thị Shopee hiển thị ở trang chủ</p>
+      </div>
+      <a href="/" class="btn btn-secondary">← Về trang chủ</a>
+    </header>
+
+    <!-- Khung xác thực mật khẩu bí mật -->
+    <div id="authBox" class="card auth-card">
+      <h3>Nhập Mật Khẩu Admin</h3>
+      <p class="hint">Nhập mã bí mật để tải dữ liệu (Mặc định: <code>admin123</code>)</p>
+      <div class="input-with-button">
+        <input type="password" id="adminSecret" placeholder="Nhập mật khẩu..." autocomplete="current-password">
+        <button type="button" id="btnLogin" class="btn btn-primary">Xác Nhận</button>
+      </div>
+      <p id="authError" class="error-text hidden"></p>
+    </div>
+
+    <!-- Nội dung quản trị sau khi nhập đúng mật khẩu -->
+    <div id="mainDashboard" class="hidden">
+      <!-- Tabs chuyển đổi giữa Quản lý Link và Quản lý Sản phẩm Affiliate -->
+      <div class="admin-tabs">
+        <button class="tab-btn active" id="tabLinksBtn">🔗 Quản Lý Link Rút Gọn (<span id="countLinks">0</span>)</button>
+        <button class="tab-btn" id="tabAffiliatesBtn">🛍️ Sản Phẩm Tiếp Thị Trang Chủ (<span id="countAffiliates">0</span>)</button>
+      </div>
+
+      <!-- ================= TAB 1: QUẢN LÝ LINK RÚT GỌN ================= -->
+      <div id="tabLinksContent" class="card table-card">
+        <div class="table-actions">
+          <div class="stats-counter">
+            Tổng link: <strong id="totalLinks">0</strong> | 
+            Tổng lượt click chuyển hướng: <strong id="totalClicks">0</strong>
+          </div>
+          <button type="button" id="btnRefreshLinks" class="btn btn-secondary btn-sm">Làm mới danh sách</button>
+        </div>
+
+        <div class="table-responsive">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th style="width: 70px;">Ảnh</th>
+                <th style="width: 140px;">Mã ngắn</th>
+                <th>Sản phẩm / Tiêu đề</th>
+                <th>Link Shopee gốc</th>
+                <th style="width: 90px; text-align: center;">Lượt Click</th>
+                <th style="width: 130px;">Ngày tạo</th>
+                <th style="width: 80px; text-align: center;">Xóa</th>
+              </tr>
+            </thead>
+            <tbody id="linksTableBody">
+              <!-- Render danh sách qua JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ================= TAB 2: QUẢN LÝ SẢN PHẨM TIẾP THỊ SHOPEE ================= -->
+      <div id="tabAffiliatesContent" class="hidden">
+        <!-- Form thêm sản phẩm tiếp thị mới -->
+        <div class="card add-affiliate-card">
+          <h3>➕ Thêm Sản Phẩm Shopee Hiển Thị Ở Hàng Dưới</h3>
+          <p class="hint">Dán link tiếp thị liên kết (Shopee Affiliate) của bạn để hiển thị gợi ý cho người dùng bấm mua.</p>
+          
+          <div class="form-row">
+            <div class="form-group flex-2">
+              <label>Link Shopee Affiliate của bạn:</label>
+              <div class="input-with-button">
+                <input type="url" id="affUrl" placeholder="https://s.shopee.vn/... hoặc https://shopee.vn/..." required>
+                <button type="button" id="btnAffFetch" class="btn btn-secondary">Tự lấy thông tin</button>
+              </div>
+            </div>
+            <div class="form-group flex-1">
+              <label>Giá bán / Ưu đãi hiển thị:</label>
+              <input type="text" id="affPrice" placeholder="Ví dụ: 99.000đ hoặc Giảm 50%">
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group flex-2">
+              <label>Tên sản phẩm:</label>
+              <input type="text" id="affTitle" placeholder="Tên sản phẩm hiển thị trên thẻ">
+            </div>
+            <div class="form-group flex-2">
+              <label>Link ảnh đại diện (Thumbnail URL):</label>
+              <input type="url" id="affImage" placeholder="https://down-vn.img.susercontent.com/...">
+            </div>
+          </div>
+
+          <div style="text-align: right;">
+            <button type="button" id="btnAddAffiliate" class="btn btn-primary">Thêm Sản Phẩm Ngay</button>
+          </div>
+        </div>
+
+        <!-- Bảng danh sách sản phẩm tiếp thị đã thêm -->
+        <div class="card table-card" style="margin-top: 20px;">
+          <div class="table-actions">
+            <div class="stats-counter">
+              Đang hiển thị ngoài trang chủ: <strong id="totalAffiliates">0</strong> sản phẩm
+            </div>
+            <button type="button" id="btnRefreshAffiliates" class="btn btn-secondary btn-sm">Làm mới</button>
+          </div>
+
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th style="width: 70px;">Ảnh</th>
+                  <th>Tên sản phẩm</th>
+                  <th style="width: 120px;">Giá / Ưu đãi</th>
+                  <th>Link Affiliate Shopee</th>
+                  <th style="width: 90px; text-align: center;">Lượt Bấm Mua</th>
+                  <th style="width: 80px; text-align: center;">Hành động</th>
+                </tr>
+              </thead>
+              <tbody id="affiliatesTableBody">
+                <!-- Render qua JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const authBox = document.getElementById('authBox');
+    const mainDashboard = document.getElementById('mainDashboard');
+    const adminSecretInput = document.getElementById('adminSecret');
+    const btnLogin = document.getElementById('btnLogin');
+    const authError = document.getElementById('authError');
+
+    // Tabs
+    const tabLinksBtn = document.getElementById('tabLinksBtn');
+    const tabAffiliatesBtn = document.getElementById('tabAffiliatesBtn');
+    const tabLinksContent = document.getElementById('tabLinksContent');
+    const tabAffiliatesContent = document.getElementById('tabAffiliatesContent');
+    const countLinks = document.getElementById('countLinks');
+    const countAffiliates = document.getElementById('countAffiliates');
+
+    // Link Elements
+    const linksTableBody = document.getElementById('linksTableBody');
+    const totalLinksEl = document.getElementById('totalLinks');
+    const totalClicksEl = document.getElementById('totalClicks');
+    const btnRefreshLinks = document.getElementById('btnRefreshLinks');
+
+    // Affiliate Elements
+    const affUrl = document.getElementById('affUrl');
+    const affTitle = document.getElementById('affTitle');
+    const affImage = document.getElementById('affImage');
+    const affPrice = document.getElementById('affPrice');
+    const btnAffFetch = document.getElementById('btnAffFetch');
+    const btnAddAffiliate = document.getElementById('btnAddAffiliate');
+    const affiliatesTableBody = document.getElementById('affiliatesTableBody');
+    const totalAffiliatesEl = document.getElementById('totalAffiliates');
+    const btnRefreshAffiliates = document.getElementById('btnRefreshAffiliates');
+
+    // Tab switching
+    tabLinksBtn.addEventListener('click', () => {
+      tabLinksBtn.classList.add('active');
+      tabAffiliatesBtn.classList.remove('active');
+      tabLinksContent.classList.remove('hidden');
+      tabAffiliatesContent.classList.add('hidden');
+    });
+
+    tabAffiliatesBtn.addEventListener('click', () => {
+      tabAffiliatesBtn.classList.add('active');
+      tabLinksBtn.classList.remove('active');
+      tabAffiliatesContent.classList.remove('hidden');
+      tabLinksContent.classList.add('hidden');
+    });
+
+    // Check credentials from URL or LocalStorage
+    const urlParams = new URLSearchParams(window.location.search);
+    const initialKey = urlParams.get('key') || urlParams.get('secret') || localStorage.getItem('admin_secret') || '';
+    if (initialKey) {
+      adminSecretInput.value = initialKey;
+      authenticate(initialKey);
+    }
+
+    btnLogin.addEventListener('click', () => {
+      const key = adminSecretInput.value.trim();
+      if (!key) return;
+      authenticate(key);
+    });
+
+    async function authenticate(secretKey) {
+      authError.classList.add('hidden');
+      try {
+        const res = await fetch(`/api/admin/links?secret=${encodeURIComponent(secretKey)}`);
+        const data = await res.json();
+
+        if (!res.ok) {
+          authError.textContent = data.error || 'Mật khẩu không chính xác';
+          authError.classList.remove('hidden');
+          return;
+        }
+
+        localStorage.setItem('admin_secret', secretKey);
+        authBox.classList.add('hidden');
+        mainDashboard.classList.remove('hidden');
+
+        renderLinks(data.links || []);
+        loadAffiliates();
+      } catch (err) {
+        authError.textContent = 'Lỗi kết nối máy chủ: ' + err.message;
+        authError.classList.remove('hidden');
+      }
+    }
+
+    // ================= XỬ LÝ LINK RÚT GỌN =================
+
+    btnRefreshLinks.addEventListener('click', () => {
+      const key = localStorage.getItem('admin_secret');
+      if (key) authenticate(key);
+    });
+
+    function renderLinks(links) {
+      totalLinksEl.textContent = links.length;
+      countLinks.textContent = links.length;
+      const totalClicks = links.reduce((sum, l) => sum + (l.clicks || 0), 0);
+      totalClicksEl.textContent = totalClicks;
+
+      if (links.length === 0) {
+        linksTableBody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding: 30px; color: #888;">Chưa có link nào được tạo.</td></tr>`;
+        return;
+      }
+
+      const baseUrl = window.location.origin;
+
+      linksTableBody.innerHTML = links.map(link => {
+        const fullShortUrl = `${baseUrl}/${link.code}`;
+        const createdDate = new Date(link.createdAt).toLocaleDateString('vi-VN', {
+          hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit'
+        });
+
+        return `
+          <tr>
+            <td>
+              ${link.image ? `<img src="${link.image}" class="table-thumb" alt="Product">` : '<div class="table-no-thumb">No img</div>'}
+            </td>
+            <td>
+              <div class="table-code">
+                <strong>${link.code}</strong>
+                <button class="btn-copy-code" onclick="navigator.clipboard.writeText('${fullShortUrl}'); alert('Đã sao chép: ${fullShortUrl}')" title="Sao chép">📋</button>
+              </div>
+              <small><a href="${fullShortUrl}" target="_blank" class="short-link-href">${fullShortUrl}</a></small>
+            </td>
+            <td>
+              <div class="product-title-cell" title="${link.title || ''}">${link.title || 'Không có tiêu đề'}</div>
+              <small class="product-desc-cell">${link.description || ''}</small>
+            </td>
+            <td>
+              <a href="${link.originalUrl}" target="_blank" class="orig-link" title="${link.originalUrl}">
+                ${link.originalUrl.length > 40 ? link.originalUrl.substring(0, 40) + '...' : link.originalUrl}
+              </a>
+            </td>
+            <td style="text-align: center;">
+              <span class="click-badge">${link.clicks || 0}</span>
+            </td>
+            <td><small>${createdDate}</small></td>
+            <td style="text-align: center;">
+              <button class="btn-delete" onclick="handleDeleteLink('${link.code}')">Xóa</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    async function handleDeleteLink(code) {
+      if (!confirm(`Xóa mã rút gọn [${code}]?`)) return;
+      const key = localStorage.getItem('admin_secret');
+      await fetch(`/api/admin/links/${code}?secret=${encodeURIComponent(key)}`, { method: 'DELETE' });
+      authenticate(key);
+    }
+
+    // ================= XỬ LÝ SẢN PHẨM AFFILIATE =================
+
+    btnAffFetch.addEventListener('click', async () => {
+      const url = affUrl.value.trim();
+      if (!url) return alert('Dán link Shopee vào trước!');
+
+      btnAffFetch.disabled = true;
+      btnAffFetch.textContent = 'Đang tải...';
+
+      try {
+        const res = await fetch('/api/preview', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url })
+        });
+        const data = await res.json();
+        if (data.title) affTitle.value = data.title;
+        if (data.image) affImage.value = data.image;
+        if (!affPrice.value) affPrice.value = 'Giá tốt Shopee';
+      } catch (err) {
+        alert('Không tự động tải được thông tin, bạn có thể tự nhập tay ảnh và tiêu đề.');
+      } finally {
+        btnAffFetch.disabled = false;
+        btnAffFetch.textContent = 'Tự lấy thông tin';
+      }
+    });
+
+    btnAddAffiliate.addEventListener('click', async () => {
+      const url = affUrl.value.trim();
+      if (!url) return alert('Vui lòng nhập link Shopee Affiliate!');
+
+      const key = localStorage.getItem('admin_secret');
+      btnAddAffiliate.disabled = true;
+      btnAddAffiliate.textContent = 'Đang lưu...';
+
+      try {
+        const res = await fetch(`/api/admin/affiliates?secret=${encodeURIComponent(key)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            affiliateUrl: url,
+            title: affTitle.value.trim(),
+            image: affImage.value.trim(),
+            price: affPrice.value.trim() || 'Ưu đãi Shopee'
+          })
+        });
+
+        const data = await res.json();
+        if (!res.ok) {
+          alert(data.error || 'Có lỗi khi thêm sản phẩm');
+          return;
+        }
+
+        // Reset form
+        affUrl.value = '';
+        affTitle.value = '';
+        affImage.value = '';
+        affPrice.value = '';
+        alert('Đã thêm sản phẩm thành công!');
+        loadAffiliates();
+      } catch (e) {
+        alert('Lỗi: ' + e.message);
+      } finally {
+        btnAddAffiliate.disabled = false;
+        btnAddAffiliate.textContent = 'Thêm Sản Phẩm Ngay';
+      }
+    });
+
+    btnRefreshAffiliates.addEventListener('click', loadAffiliates);
+
+    async function loadAffiliates() {
+      const key = localStorage.getItem('admin_secret');
+      try {
+        const res = await fetch(`/api/admin/affiliates?secret=${encodeURIComponent(key)}`);
+        const data = await res.json();
+        if (res.ok) {
+          renderAffiliates(data.items || []);
+        }
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    function renderAffiliates(items) {
+      totalAffiliatesEl.textContent = items.length;
+      countAffiliates.textContent = items.length;
+
+      if (items.length === 0) {
+        affiliatesTableBody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding: 30px; color: #888;">Chưa có sản phẩm tiếp thị nào. Hãy dán link thêm sản phẩm ở trên!</td></tr>`;
+        return;
+      }
+
+      affiliatesTableBody.innerHTML = items.map(item => `
+        <tr>
+          <td>
+            ${item.image ? `<img src="${item.image}" class="table-thumb" alt="Product">` : '<div class="table-no-thumb">No img</div>'}
+          </td>
+          <td>
+            <div class="product-title-cell" title="${item.title}">${item.title}</div>
+          </td>
+          <td>
+            <strong style="color: var(--primary);">${item.price}</strong>
+          </td>
+          <td>
+            <a href="${item.affiliateUrl}" target="_blank" class="orig-link" title="${item.affiliateUrl}">
+              ${item.affiliateUrl.length > 40 ? item.affiliateUrl.substring(0, 40) + '...' : item.affiliateUrl}
+            </a>
+          </td>
+          <td style="text-align: center;">
+            <span class="click-badge">${item.clicks || 0}</span>
+          </td>
+          <td style="text-align: center;">
+            <button class="btn-delete" onclick="handleDeleteAffiliate('${item.id}')">Xóa</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    window.handleDeleteAffiliate = async function(id) {
+      if (!confirm('Xóa sản phẩm này khỏi hàng dưới trang chủ?')) return;
+      const key = localStorage.getItem('admin_secret');
+      await fetch(`/api/admin/affiliates/${id}?secret=${encodeURIComponent(key)}`, { method: 'DELETE' });
+      loadAffiliates();
+    };
+  </script>
+</body>
+</html>
