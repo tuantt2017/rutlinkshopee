@@ -2,10 +2,46 @@
   {
     "id": "aff_toyota_pump",
     "title": "Bơm Lốp Xe Ô Tô Toyota, Đồng Hồ Điện Tử Tự Ngắt Cao Cấp 12V-5A Cắm Tẩu",
-    "price": "299.000đ (Giảm 45%)",
+    "price": "299.000đ",
     "image": "https://down-vn.img.susercontent.com/file/promo-dim-0100a07b2aa30861fc902572f981d69cf7ee",
     "affiliateUrl": "https://s.shopee.vn/5fqTJzyRSi",
-    "clicks": 13,
+    "clicks": 18,
     "createdAt": "2026-11-30T09:00:00.000Z"
+  },
+  {
+    "id": "aff_headphone",
+    "title": "Tai Nghe Bluetooth Không Dây 5.3 Pin Trâu 48H, Chống Ồn Âm Bass Cực Hay",
+    "price": "189.000đ",
+    "image": "https://down-vn.img.susercontent.com/file/vn-11134207-7ras8-m159a22f300o16",
+    "affiliateUrl": "https://shopee.vn",
+    "clicks": 14,
+    "createdAt": "2026-11-30T09:05:00.000Z"
+  },
+  {
+    "id": "aff_cable_3in1",
+    "title": "Cáp Sạc Nhanh Đa Năng 3 Trong 1 Type-C, Lightning, MicroUSB Bọc Dù Chống Đứt",
+    "price": "49.000đ",
+    "image": "https://down-vn.img.susercontent.com/file/vn-11134207-7ras8-m159a43b200c88",
+    "affiliateUrl": "https://shopee.vn",
+    "clicks": 9,
+    "createdAt": "2026-11-30T09:06:00.000Z"
+  },
+  {
+    "id": "aff_powerbank",
+    "title": "Sạc Dự Phòng 20.000mAh Sạc Nhanh 22.5W Màn Hình LED Hiển Thị Dung Lượng Pin",
+    "price": "249.000đ",
+    "image": "https://down-vn.img.susercontent.com/file/vn-11134207-7ras8-m159a88k700e12",
+    "affiliateUrl": "https://shopee.vn",
+    "clicks": 11,
+    "createdAt": "2026-11-30T09:08:00.000Z"
+  },
+  {
+    "id": "aff_mouse_wireless",
+    "title": "Chuột Không Dây Siêu Tiện Lợi Silent Click Chống Ồn Tương Thích Laptop & PC",
+    "price": "89.000đ",
+    "image": "https://down-vn.img.susercontent.com/file/vn-11134207-7ras8-m159a11a400f99",
+    "affiliateUrl": "https://shopee.vn",
+    "clicks": 7,
+    "createdAt": "2026-11-30T09:10:00.000Z"
   }
 ]
