@@ -36,12 +36,19 @@ async function fetchPreview() {
   btnPreview.disabled = true;
   btnPreview.querySelector('.btn-text').textContent = 'Đang tải...';
 
+  // Hủy request sau 6 giây nếu quá tải
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 6000);
+
   try {
     const res = await fetch('/api/preview', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ url })
+      body: JSON.stringify({ url }),
+      signal: controller.signal
     });
+    clearTimeout(timeoutId);
+    
     const data = await res.json();
 
     if (data.title || data.image) {
@@ -53,10 +60,11 @@ async function fetchPreview() {
       editFields.classList.remove('hidden');
     }
   } catch (err) {
-    console.error(err);
+    console.warn('Không tải được tin:', err.message);
+    applyPreview('Sản phẩm Shopee', '', 'Xem ngay trên Shopee');
     previewCard.classList.remove('hidden');
-    editFields.classList.remove('hidden');
   } finally {
+    clearTimeout(timeoutId);
     btnPreview.disabled = false;
     btnPreview.querySelector('.btn-text').textContent = 'Lấy tin';
   }
@@ -65,7 +73,7 @@ async function fetchPreview() {
 btnPreview.addEventListener('click', fetchPreview);
 
 originalUrlInput.addEventListener('paste', () => {
-  setTimeout(fetchPreview, 200);
+  setTimeout(fetchPreview, 250);
 });
 
 btnEditToggle.addEventListener('click', () => {
@@ -79,7 +87,7 @@ editDesc.addEventListener('input', () => { previewDesc.textContent = editDesc.va
 
 function applyPreview(title, image, desc) {
   previewTitle.textContent = title || 'Sản phẩm Shopee';
-  previewImg.src = image || 'https://deo.shopeemobile.com/crm/common/favicon.ico';
+  previewImg.src = image || 'https://down-vn.img.susercontent.com/file/vn-11134207-81ztc-msdnt8tog9hm7a@aspect_t2_w1_h1_cffffff';
   previewDesc.textContent = desc || 'Xem ngay trên Shopee';
 
   editTitle.value = title || '';
@@ -87,11 +95,12 @@ function applyPreview(title, image, desc) {
   editDesc.value = desc || '';
 }
 
-// Bấm nút "Rút Gọn Link Ngay"
+// Bấm nút "Rút Gọn Link Ngay" (Có timeout chống treo)
 btnShorten.addEventListener('click', async () => {
   const originalUrl = originalUrlInput.value.trim();
   if (!originalUrl) {
     alert('Vui lòng dán link Shopee trước khi rút gọn!');
+    originalUrlInput.focus();
     return;
   }
 
@@ -101,25 +110,39 @@ btnShorten.addEventListener('click', async () => {
   const payload = {
     originalUrl,
     customCode: customCodeInput.value.trim() || undefined,
-    title: editTitle.value.trim() || (previewCard.classList.contains('hidden') ? '' : previewTitle.textContent),
-    image: editImage.value.trim() || (previewCard.classList.contains('hidden') ? '' : previewImg.src),
-    description: editDesc.value.trim() || (previewCard.classList.contains('hidden') ? '' : previewDesc.textContent)
+    title: editTitle.value.trim() || previewTitle.textContent || '',
+    image: editImage.value.trim() || previewImg.src || '',
+    description: editDesc.value.trim() || previewDesc.textContent || ''
   };
+
+  // Giới hạn thời gian tạo link tối đa 8 giây, tránh đứng im nút
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 8000);
 
   try {
     const res = await fetch('/api/shorten', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
+      body: JSON.stringify(payload),
+      signal: controller.signal
     });
+    clearTimeout(timeoutId);
 
-    const data = await res.json();
+    let data;
+    const contentType = res.headers.get('content-type') || '';
+    if (contentType.includes('application/json')) {
+      data = await res.json();
+    } else {
+      const text = await res.text();
+      throw new Error(`Máy chủ phản hồi lỗi (${res.status}): ${text.substring(0, 100)}`);
+    }
 
     if (!res.ok) {
       alert(data.error || 'Đã có lỗi xảy ra khi tạo link!');
       return;
     }
 
+    // Hiển thị kết quả link rút gọn
     shortenedUrlInput.value = data.shortUrl;
     btnTestLink.href = data.shortUrl;
     btnFbDebugger.href = `https://developers.facebook.com/tools/debug/?q=${encodeURIComponent(data.shortUrl)}`;
@@ -127,8 +150,15 @@ btnShorten.addEventListener('click', async () => {
 
     resultBox.scrollIntoView({ behavior: 'smooth' });
   } catch (err) {
-    alert('Lỗi kết nối tới máy chủ: ' + err.message);
+    clearTimeout(timeoutId);
+    console.error('Lỗi tạo link:', err);
+    if (err.name === 'AbortError') {
+      alert('Máy chủ phản hồi chậm do đường truyền. Vui lòng thử lại!');
+    } else {
+      alert('Lỗi: ' + (err.message || 'Không thể kết nối tới máy chủ'));
+    }
   } finally {
+    clearTimeout(timeoutId);
     btnShorten.disabled = false;
     btnShorten.textContent = 'Rút Gọn Link Ngay';
   }
@@ -155,10 +185,10 @@ async function loadAffiliateProducts() {
         <div class="product-card" onclick="handleAffiliateClick('${item.id}', '${item.affiliateUrl}')">
           <div class="product-thumb">
             <img 
-              src="${item.image || 'https://deo.shopeemobile.com/crm/common/favicon.ico'}" 
+              src="${item.image || 'https://down-vn.img.susercontent.com/file/vn-11134207-81ztc-msdnt8tog9hm7a@aspect_t2_w1_h1_cffffff'}" 
               alt="${escapeHtml(item.title)}" 
               loading="lazy"
-              onerror="this.onerror=null; this.src='https://deo.shopeemobile.com/crm/common/favicon.ico';"
+              onerror="this.onerror=null; this.src='https://down-vn.img.susercontent.com/file/vn-11134207-81ztc-msdnt8tog9hm7a@aspect_t2_w1_h1_cffffff';"
             >
           </div>
           <div class="product-details">
@@ -180,11 +210,8 @@ async function loadAffiliateProducts() {
   }
 }
 
-// Click vào sản phẩm tiếp thị
 window.handleAffiliateClick = function(id, url) {
-  // Ghi nhận click ngầm
   fetch(`/api/affiliates/${id}/click`, { method: 'POST' }).catch(() => {});
-  // Mở link Shopee trong tab mới
   window.open(url, '_blank', 'noopener,noreferrer');
 };
 
@@ -198,5 +225,4 @@ function escapeHtml(str) {
     .replace(/>/g, '&gt;');
 }
 
-// Tự động tải sản phẩm khi vừa vào trang
 loadAffiliateProducts();

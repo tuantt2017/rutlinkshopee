@@ -3,22 +3,32 @@ const cheerio = require('cheerio');
 
 /**
  * Trích xuất tiêu đề, ảnh và mô tả từ link Shopee hoặc bất kỳ trang web nào
+ * Đảm bảo timeout nhanh (tối đa 4 giây) để không làm treo server trên môi trường cloud
  */
 async function extractMetadata(targetUrl) {
+  const fallback = {
+    success: false,
+    finalUrl: targetUrl,
+    title: 'Sản phẩm trên Shopee',
+    image: 'https://down-vn.img.susercontent.com/file/vn-11134207-81ztc-msdnt8tog9hm7a@aspect_t2_w1_h1_cffffff',
+    description: 'Xem ngay sản phẩm chính hãng, giá ưu đãi trên Shopee'
+  };
+
   try {
-    let url = targetUrl.trim();
+    let url = (targetUrl || '').trim();
+    if (!url) return fallback;
     if (!url.startsWith('http://') && !url.startsWith('https://')) {
       url = 'https://' + url;
     }
 
-    // Bước 1: Follow redirect bằng User-Agent Chrome để giải mã link s.shopee.vn / vn.shp.ee / affiliate
+    // Bước 1: Follow redirect bằng User-Agent Chrome (Timeout chặt 4000ms)
     let finalUrl = url;
     let initialHtml = '';
 
     try {
       const response = await axios.get(url, {
-        timeout: 10000,
-        maxRedirects: 10,
+        timeout: 4000,
+        maxRedirects: 5,
         headers: {
           'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
           'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
@@ -28,18 +38,13 @@ async function extractMetadata(targetUrl) {
       finalUrl = response.request?.res?.responseUrl || response.config.url || url;
       initialHtml = response.data || '';
     } catch (fetchErr) {
-      console.warn('[Scraper] Lỗi khi mở link ban đầu:', fetchErr.message);
+      console.warn('[Scraper] Mở link ban đầu:', fetchErr.message);
     }
 
-    // Bước 2: Kiểm tra xem có phải link Shopee không để trích xuất shopid & itemid
+    // Bước 2: Tìm shopid và itemid
     let shopid = null;
     let itemid = null;
 
-    // Các định dạng Shopee URL:
-    // Dạng 1: -i.543163049.54616807513
-    // Dạng 2: /opaanlp/543163049/54616807513 hoặc /543163049/54616807513
-    // Dạng 3: product/543163049/54616807513
-    // Dạng 4: query param itemid=...&shopid=...
     const pattern2 = /-i\.(\d{4,15})\.(\d{6,15})/;
     const pattern1 = /\/(\d{4,15})\/(\d{6,15})/;
     const pattern3 = /product\/(\d{4,15})\/(\d{6,15})/;
@@ -53,7 +58,6 @@ async function extractMetadata(targetUrl) {
       shopid = match[1];
       itemid = match[2];
     } else {
-      // Tìm trong query string
       try {
         const parsedUrl = new URL(finalUrl);
         const qShop = parsedUrl.searchParams.get('shopid') || parsedUrl.searchParams.get('shop_id');
@@ -65,12 +69,12 @@ async function extractMetadata(targetUrl) {
       } catch (e) {}
     }
 
-    // Bước 3: Nếu là sản phẩm Shopee, gọi qua universal-link với Facebook bot User-Agent
+    // Bước 3: Nếu là sản phẩm Shopee, gọi universal-link (Timeout chặt 3500ms)
     if (shopid && itemid) {
       try {
         const universalUrl = `https://shopee.vn/universal-link/product/${shopid}/${itemid}`;
         const uniRes = await axios.get(universalUrl, {
-          timeout: 8000,
+          timeout: 3500,
           headers: {
             'User-Agent': 'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)',
             'Accept': '*/*'
@@ -92,51 +96,51 @@ async function extractMetadata(targetUrl) {
             success: true,
             finalUrl,
             title: title || 'Sản phẩm trên Shopee',
-            image: image || '',
+            image: image || fallback.image,
             description: description || 'Xem ngay trên Shopee với giá ưu đãi'
           };
         }
       } catch (uniErr) {
-        console.warn('[Scraper] Lỗi universal-link Shopee:', uniErr.message);
+        console.warn('[Scraper] universal-link Shopee:', uniErr.message);
       }
     }
 
-    // Bước 4: Fallback cho các trang web khác hoặc nếu universal-link không lấy được
-    const $ = cheerio.load(initialHtml);
-    let title = $('meta[property="og:title"]').attr('content') ||
-                $('meta[name="twitter:title"]').attr('content') ||
-                $('title').text().trim() ||
-                '';
+    // Bước 4: Fallback quét thẻ meta từ HTML ban đầu
+    if (initialHtml) {
+      const $ = cheerio.load(initialHtml);
+      let title = $('meta[property="og:title"]').attr('content') ||
+                  $('meta[name="twitter:title"]').attr('content') ||
+                  $('title').text().trim() ||
+                  '';
 
-    let image = $('meta[property="og:image"]').attr('content') ||
-                $('meta[name="twitter:image"]').attr('content') ||
-                '';
+      let image = $('meta[property="og:image"]').attr('content') ||
+                  $('meta[name="twitter:image"]').attr('content') ||
+                  '';
 
-    let description = $('meta[property="og:description"]').attr('content') ||
-                      $('meta[name="twitter:description"]').attr('content') ||
-                      $('meta[name="description"]').attr('content') ||
-                      '';
+      let description = $('meta[property="og:description"]').attr('content') ||
+                        $('meta[name="twitter:description"]').attr('content') ||
+                        $('meta[name="description"]').attr('content') ||
+                        '';
 
-    if (title) {
-      title = title.replace(/\s*\|\s*Shopee.*$/i, '').trim();
+      if (title) {
+        title = title.replace(/\s*\|\s*Shopee.*$/i, '').trim();
+      }
+
+      if (title || image) {
+        return {
+          success: true,
+          finalUrl,
+          title: title || fallback.title,
+          image: image || fallback.image,
+          description: description || fallback.description
+        };
+      }
     }
 
-    return {
-      success: true,
-      finalUrl,
-      title: title || 'Sản phẩm Shopee',
-      image: image || '',
-      description: description || 'Xem chi tiết sản phẩm trên Shopee'
-    };
+    return fallback;
   } catch (error) {
-    console.warn(`[Scraper] Lỗi ngoại lệ:`, error.message);
-    return {
-      success: false,
-      finalUrl: targetUrl,
-      title: 'Sản phẩm Shopee',
-      image: '',
-      description: 'Xem ngay sản phẩm chính hãng trên Shopee'
-    };
+    console.warn(`[Scraper] Ngoại lệ:`, error.message);
+    return fallback;
   }
 }
 
