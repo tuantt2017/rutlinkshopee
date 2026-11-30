@@ -154,8 +154,12 @@ async function loadAffiliateProducts() {
       affiliateGrid.innerHTML = data.items.map(item => `
         <div class="product-card" onclick="handleAffiliateClick('${item.id}', '${item.affiliateUrl}')">
           <div class="product-thumb">
-            <img src="${item.image || 'https://deo.shopeemobile.com/crm/common/favicon.ico'}" alt="${escapeHtml(item.title)}" loading="lazy">
-            <span class="shopee-tag">Shopee</span>
+            <img 
+              src="${item.image || 'https://deo.shopeemobile.com/crm/common/favicon.ico'}" 
+              alt="${escapeHtml(item.title)}" 
+              loading="lazy"
+              onerror="this.onerror=null; this.src='https://deo.shopeemobile.com/crm/common/favicon.ico';"
+            >
           </div>
           <div class="product-details">
             <h4 class="product-name" title="${escapeHtml(item.title)}">${escapeHtml(item.title)}</h4>

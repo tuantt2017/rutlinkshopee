@@ -79,7 +79,8 @@ async function extractMetadata(targetUrl) {
 
         const $ = cheerio.load(uniRes.data);
         let title = $('meta[property="og:title"]').attr('content') || '';
-        let image = $('meta[property="og:image"]').attr('content') || '';
+        let image = $('meta[property="og:square_image"]').attr('content') ||
+                    $('meta[property="og:image"]').attr('content') || '';
         let description = $('meta[property="og:description"]').attr('content') || '';
 
         if (title) {
