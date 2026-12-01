@@ -1,0 +1,26 @@
+{
+  "templates": [
+    {
+      "id": "tpl_review_1",
+      "name": "Khách đã mua review tự nhiên",
+      "content": "{Mình|Nhà mình|Đợt trước mình} cũng mới {mua|đặt|săn} {product} bên shop này dùng {ổn lắm|khá ok|bền phết}, giá tầm {price}. Bạn tham khảo thử xem nhé: {link}"
+    },
+    {
+      "id": "tpl_sale_2",
+      "name": "Chia sẻ săn sale giá hời",
+      "content": "{Chỗ này|Shop này|Link này} đang có {ưu đãi|giá tốt|mã giảm} cho {product} còn khoảng {price} {nè|đó|nha} bạn, mình hay mua ở đây thấy giao nhanh: {link}"
+    },
+    {
+      "id": "tpl_short_3",
+      "name": "Ngắn gọn đúng trọng tâm",
+      "content": "Bạn xem thử mẫu {product} này nhé, {nhiều người mua đánh giá tốt lắm|thấy feedback khá ổn áp}: {link}"
+    },
+    {
+      "id": "tpl_careful_4",
+      "name": "Góp ý nhiệt tình cho người hỏi",
+      "content": "{Nếu bạn tìm|Mình thấy} dòng {product} tầm giá {price} dùng {rất ổn|đáng tiền} trong phân khúc. Mình để link shop uy tín ở đây cho bạn {tiện xem|tham khảo} nhé: {link}"
+    }
+  ],
+  "history": [],
+  "groups": []
+}

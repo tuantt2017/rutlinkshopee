@@ -16,9 +16,31 @@ const nanoid = customAlphabet('0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLM
 app.set('trust proxy', 1);
 
 app.use(cors());
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+app.use(express.json({ limit: '5mb' }));
+app.use(express.urlencoded({ extended: true, limit: '5mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
+
+// Đồng bộ dữ liệu từ Cloud KV (nếu có) và đảm bảo các thao tác ghi kịp đẩy lên Cloud trước khi trả response
+app.use(async (req, res, next) => {
+  if (req.path.includes('.') || req.path === '/admin') {
+    return next();
+  }
+  try {
+    const forceSync = req.path.startsWith('/api/admin');
+    await db.ensureSynced(forceSync);
+  } catch (e) {}
+
+  if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
+    const originalJson = res.json.bind(res);
+    res.json = (body) => {
+      db.waitForPendingWrites()
+        .catch(() => {})
+        .finally(() => originalJson(body));
+      return res;
+    };
+  }
+  next();
+});
 
 // Hàm escape HTML để tránh lỗi vỡ thẻ meta
 function escapeHtml(str) {
@@ -54,6 +76,32 @@ function getBaseUrl(req) {
   const proto = req.headers['x-forwarded-proto'] || req.protocol || 'http';
   const host = req.headers['x-forwarded-host'] || req.get('host');
   return `${proto}://${host}`;
+}
+
+// Middleware xác thực quyền Admin qua secret query hoặc header
+function requireAdmin(req, res, next) {
+  const secret = req.query.secret || req.headers['x-admin-secret'];
+  if (secret !== ADMIN_SECRET) {
+    return res.status(401).json({ error: 'Mật khẩu truy cập Admin không đúng!' });
+  }
+  next();
+}
+
+// Sinh mã rút gọn duy nhất theo tiền tố (dùng cho xoay vòng link)
+function generateUniqueCode(prefix = '') {
+  const cleanPrefix = (prefix || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9-_]/g, '');
+
+  for (let i = 0; i < 10; i++) {
+    const suffix = nanoid().slice(0, cleanPrefix ? 4 : 6);
+    const candidate = cleanPrefix ? `${cleanPrefix}-${suffix}` : suffix;
+    if (!db.findByCode(candidate)) {
+      return candidate;
+    }
+  }
+  return `${cleanPrefix ? cleanPrefix + '-' : ''}${Date.now().toString(36)}`;
 }
 
 // ================= API ENDPOINTS =================
@@ -246,6 +294,192 @@ app.delete('/api/admin/affiliates/:id', (req, res) => {
   }
 });
 
+// ================= CÔNG CỤ SEEDING & XOAY VÒNG LINK =================
+
+// Tạo nhiều mã rút gọn xoay vòng trỏ về cùng 1 link Shopee (chống spam URL trên Facebook)
+app.post('/api/admin/rotate-links', requireAdmin, async (req, res) => {
+  try {
+    let { originalUrl, prefix, count, title, image, description } = req.body;
+    if (!originalUrl || !originalUrl.trim()) {
+      return res.status(400).json({ error: 'Vui lòng nhập link Shopee gốc' });
+    }
+
+    originalUrl = originalUrl.trim();
+    if (!originalUrl.startsWith('http://') && !originalUrl.startsWith('https://')) {
+      originalUrl = 'https://' + originalUrl;
+    }
+
+    const total = Math.min(Math.max(parseInt(count, 10) || 3, 1), 10);
+
+    // Chỉ lấy metadata 1 lần duy nhất cho cả loạt link
+    if (!title || !image) {
+      try {
+        const meta = await scraper.extractMetadata(originalUrl);
+        title = title || meta.title;
+        image = image || meta.image;
+        description = description || meta.description;
+      } catch (e) {}
+    }
+
+    const baseUrl = getBaseUrl(req);
+    const createdLinks = [];
+
+    for (let i = 0; i < total; i++) {
+      const code = generateUniqueCode(prefix);
+      const record = db.createLink({
+        code,
+        originalUrl,
+        title: title || 'Sản phẩm trên Shopee',
+        image: image || 'https://down-vn.img.susercontent.com/file/vn-11134207-81ztc-msdnt8tog9hm7a@aspect_t2_w1_h1_cffffff',
+        description: description || 'Xem ngay trên Shopee với giá ưu đãi'
+      });
+      createdLinks.push({
+        code: record.code,
+        shortUrl: `${baseUrl}/${record.code}`,
+        title: record.title,
+        image: record.image
+      });
+    }
+
+    return res.json({ success: true, links: createdLinks });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+// Lấy toàn bộ dữ liệu Seeding (mẫu câu, lịch sử bài viết, group mục tiêu)
+app.get('/api/admin/seeding', requireAdmin, (req, res) => {
+  try {
+    const data = db.getSeedingData();
+    const todayPrefix = new Date().toISOString().slice(0, 10);
+    const todayCount = data.history.filter(
+      h => h.status === 'commented' && (h.createdAt || '').startsWith(todayPrefix)
+    ).length;
+    return res.json({ success: true, ...data, todayCount });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+// Thêm / xóa mẫu bình luận Spintax
+app.post('/api/admin/seeding/templates', requireAdmin, (req, res) => {
+  try {
+    const { name, content } = req.body;
+    if (!content || !content.trim()) {
+      return res.status(400).json({ error: 'Nội dung mẫu bình luận không được để trống' });
+    }
+    const item = db.addSeedingTemplate({ name, content });
+    return res.json({ success: true, item });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+app.delete('/api/admin/seeding/templates/:id', requireAdmin, (req, res) => {
+  try {
+    const deleted = db.deleteSeedingTemplate(req.params.id);
+    return res.json({ success: deleted });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+// Lưu / cập nhật / xóa lịch sử bài viết đã comment (chống comment trùng)
+app.post('/api/admin/seeding/history', requireAdmin, (req, res) => {
+  try {
+    const { postUrl, note, keyword, shortCode, shortUrl, commentText, status } = req.body;
+    if (!postUrl || !postUrl.trim()) {
+      return res.status(400).json({ error: 'Vui lòng dán link bài viết Facebook' });
+    }
+    const result = db.addSeedingHistory({
+      postUrl,
+      note,
+      keyword,
+      shortCode,
+      shortUrl,
+      commentText,
+      status
+    });
+    return res.json({ success: true, ...result });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+app.patch('/api/admin/seeding/history/:id', requireAdmin, (req, res) => {
+  try {
+    const { status } = req.body;
+    const item = db.updateSeedingHistoryStatus(req.params.id, status);
+    if (!item) return res.status(404).json({ error: 'Không tìm thấy lịch sử' });
+    return res.json({ success: true, item });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+app.delete('/api/admin/seeding/history/:id', requireAdmin, (req, res) => {
+  try {
+    const deleted = db.deleteSeedingHistory(req.params.id);
+    return res.json({ success: deleted });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+// Thêm / xóa Group Facebook mục tiêu
+app.post('/api/admin/seeding/groups', requireAdmin, (req, res) => {
+  try {
+    const { name, groupUrl } = req.body;
+    if (!groupUrl || !groupUrl.trim()) {
+      return res.status(400).json({ error: 'Vui lòng nhập link Group Facebook' });
+    }
+    const item = db.addTargetGroup({ name, groupUrl });
+    return res.json({ success: true, item });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+app.delete('/api/admin/seeding/groups/:id', requireAdmin, (req, res) => {
+  try {
+    const deleted = db.deleteTargetGroup(req.params.id);
+    return res.json({ success: deleted });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+// ================= TRẠNG THÁI LƯU TRỮ & BACKUP/RESTORE =================
+
+app.get('/api/admin/storage-status', requireAdmin, (req, res) => {
+  try {
+    return res.json({ success: true, ...db.getStorageStatus() });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/admin/backup', requireAdmin, (req, res) => {
+  try {
+    const backup = db.exportBackup();
+    const dateSlug = new Date().toISOString().slice(0, 10);
+    res.setHeader('Content-Disposition', `attachment; filename="splink-backup-${dateSlug}.json"`);
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    return res.send(JSON.stringify(backup, null, 2));
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/admin/restore', requireAdmin, (req, res) => {
+  try {
+    const stats = db.importBackup(req.body);
+    return res.json({ success: true, ...stats });
+  } catch (err) {
+    return res.status(400).json({ error: err.message });
+  }
+});
+
 // ================= TRANG QUẢN TRỊ ADMIN (ĐẶT TRƯỚC /:code) =================
 app.get('/admin', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'admin.html'));
@@ -253,7 +487,7 @@ app.get('/admin', (req, res) => {
 
 // ================= ROUTE CHUYỂN HƯỚNG /:code (QUAN TRỌNG NHẤT) =================
 
-app.get('/:code', (req, res) => {
+app.get('/:code', async (req, res) => {
   try {
     const { code } = req.params;
 
@@ -304,8 +538,12 @@ app.get('/:code', (req, res) => {
       return res.send(html);
     }
 
-    // Nếu là người dùng thật: tăng click và chuyển tiếp 302
+    // Nếu là người dùng thật: tăng click (chờ đồng bộ Cloud tối đa 600ms) và chuyển tiếp 302
     db.incrementClick(link.code);
+    await Promise.race([
+      db.waitForPendingWrites(),
+      new Promise(r => setTimeout(r, 600))
+    ]);
     return res.redirect(302, link.originalUrl);
   } catch (err) {
     console.error('Lỗi chuyển hướng /:code:', err);

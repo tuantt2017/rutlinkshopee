@@ -32,10 +32,24 @@
 
     <!-- Nội dung quản trị sau khi nhập đúng mật khẩu -->
     <div id="mainDashboard" class="hidden">
-      <!-- Tabs chuyển đổi giữa Quản lý Link và Quản lý Sản phẩm Affiliate -->
+      <!-- Thanh trạng thái lưu trữ & Backup/Restore -->
+      <div id="storageBanner" class="storage-banner card">
+        <div class="storage-info">
+          <span id="storageBadge" class="storage-badge">Đang kiểm tra lưu trữ...</span>
+          <small id="storageHint" class="hint-inline"></small>
+        </div>
+        <div class="storage-actions">
+          <button type="button" id="btnExportBackup" class="btn btn-secondary btn-sm">⬇️ Tải Backup (.json)</button>
+          <button type="button" id="btnTriggerRestore" class="btn btn-secondary btn-sm">⬆️ Khôi Phục Backup</button>
+          <input type="file" id="restoreFileInput" accept=".json,application/json" class="hidden">
+        </div>
+      </div>
+
+      <!-- Tabs chuyển đổi giữa Quản lý Link, Sản phẩm Affiliate và Công cụ Seeding -->
       <div class="admin-tabs">
         <button class="tab-btn active" id="tabLinksBtn">🔗 Quản Lý Link Rút Gọn (<span id="countLinks">0</span>)</button>
         <button class="tab-btn" id="tabAffiliatesBtn">🛍️ Sản Phẩm Tiếp Thị Trang Chủ (<span id="countAffiliates">0</span>)</button>
+        <button class="tab-btn" id="tabSeedingBtn">🎯 Săn Khách &amp; Seeding (<span id="countSeeding">0</span>)</button>
       </div>
 
       <!-- ================= TAB 1: QUẢN LÝ LINK RÚT GỌN ================= -->
@@ -133,9 +147,227 @@
           </div>
         </div>
       </div>
+
+      <!-- ================= TAB 3: CÔNG CỤ SĂN KHÁCH & SEEDING ================= -->
+      <div id="tabSeedingContent" class="hidden">
+        <!-- Thanh trạng thái Anti-Ban -->
+        <div class="seeding-safety-bar card">
+          <div class="safety-stat">
+            <span>🛡️ Hôm nay đã Seeding:</span>
+            <strong id="seedTodayCount">0</strong> bài
+            <small class="hint-inline">(Gợi ý an toàn: ≤ 15 bài/nick/ngày)</small>
+          </div>
+          <div class="safety-timer">
+            <span>⏱️ Giãn cách từ lần Copy trước:</span>
+            <strong id="seedCooldownTimer">Sẵn sàng</strong>
+          </div>
+        </div>
+
+        <!-- Khối 1: Bộ tìm bài hỏi mua (PA 2 - Không cần API key) -->
+        <div class="card seeding-block">
+          <div class="block-header">
+            <div>
+              <h3>1️⃣ Tìm Bài Đăng Hỏi Mua Trên Facebook (Realtime, Không Cần API Key)</h3>
+              <p class="hint">Nhập tên sản phẩm để mở thẳng danh sách bài viết đang hỏi mua trên Facebook hoặc qua bộ lọc Google.</p>
+            </div>
+            <button type="button" id="btnToggleGroups" class="btn btn-secondary btn-sm">⚙️ Quản lý Group Vàng (<span id="countGroups">0</span>)</button>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group flex-2">
+              <label for="seedKeyword">Từ khóa sản phẩm cần săn khách:</label>
+              <input type="text" id="seedKeyword" placeholder="Ví dụ: bơm lốp ô tô, nồi chiên không dầu, tai nghe bluetooth...">
+            </div>
+            <div class="form-group flex-1">
+              <label for="seedIntent">Lọc ý định bài viết:</label>
+              <select id="seedIntent" class="select-input">
+                <option value="buy">Xin link / Mua ở đâu</option>
+                <option value="review">Hỏi review / Tư vấn nên mua</option>
+                <option value="all">Tất cả bài hỏi liên quan</option>
+              </select>
+            </div>
+            <div class="form-group flex-1">
+              <label for="seedGroupSelect">Phạm vi Group:</label>
+              <select id="seedGroupSelect" class="select-input">
+                <option value="">Toàn bộ Facebook</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="search-launch-actions">
+            <button type="button" id="btnSearchFbRecent" class="btn btn-fb">🔵 Tìm Bài Mới Nhất trên Facebook ↗</button>
+            <button type="button" id="btnSearchFbAskLink" class="btn btn-secondary">💬 Tìm Bài Đang "Xin Link" trên FB ↗</button>
+            <button type="button" id="btnSearchGoogleDork" class="btn btn-primary">🔍 Quét Bài Nhóm Công Khai (Google) ↗</button>
+          </div>
+
+          <!-- Khung quản lý Group Vàng (Thu gọn mặc định) -->
+          <div id="groupsManagerBox" class="groups-manager-box hidden">
+            <h4>⭐ Danh sách Group "Vàng" nhiều khách hỏi mua</h4>
+            <div class="form-row" style="margin-top: 10px;">
+              <div class="form-group flex-1">
+                <input type="text" id="newGroupName" placeholder="Tên gợi nhớ (VD: Hội Yêu Bếp)">
+              </div>
+              <div class="form-group flex-2">
+                <input type="url" id="newGroupUrl" placeholder="Link Group Facebook (VD: https://www.facebook.com/groups/yeubep)">
+              </div>
+              <div>
+                <button type="button" id="btnAddGroup" class="btn btn-primary btn-sm" style="height: 44px;">+ Lưu Group</button>
+              </div>
+            </div>
+            <div id="groupsList" class="groups-pill-list"></div>
+          </div>
+        </div>
+
+        <!-- Khối 2 + Khối 3: Xoay vòng link & Trộn câu Seeding -->
+        <div class="seeding-two-cols">
+          <!-- Khối 2: Xoay vòng mã link rút gọn -->
+          <div class="card seeding-block">
+            <h3>2️⃣ Xoay Vòng Mã Link (Chống Spam URL)</h3>
+            <p class="hint">Sinh nhiều mã rút gọn khác nhau trỏ về cùng 1 sản phẩm để không lặp lại 1 URL trên nhiều bài viết.</p>
+
+            <div class="form-group">
+              <label for="rotQuickSelect">Chọn nhanh từ Kho sản phẩm / Link đã rút:</label>
+              <select id="rotQuickSelect" class="select-input">
+                <option value="">-- Hoặc dán link mới bên dưới --</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label for="rotOriginalUrl">Link Shopee Affiliate gốc:</label>
+              <input type="url" id="rotOriginalUrl" placeholder="https://s.shopee.vn/...">
+            </div>
+
+            <div class="form-row">
+              <div class="form-group flex-2">
+                <label for="rotPrefix">Tiền tố mã (tùy chọn):</label>
+                <input type="text" id="rotPrefix" placeholder="VD: bomlop (để trống = random)">
+              </div>
+              <div class="form-group flex-1">
+                <label for="rotCount">Số lượng mã:</label>
+                <select id="rotCount" class="select-input">
+                  <option value="3">3 mã</option>
+                  <option value="5" selected>5 mã</option>
+                  <option value="8">8 mã</option>
+                </select>
+              </div>
+            </div>
+
+            <button type="button" id="btnRotateLinks" class="btn btn-primary btn-block">🔄 Tạo Dàn Link Xoay Vòng</button>
+
+            <div id="rotatedLinksBox" class="rotated-links-box hidden">
+              <div class="rotated-header">
+                <span>Dàn link đang xoay vòng (tự đổi mỗi lần Copy):</span>
+              </div>
+              <div id="rotatedLinksList" class="rotated-list"></div>
+            </div>
+          </div>
+
+          <!-- Khối 3: Kho mẫu bình luận Spintax -->
+          <div class="card seeding-block">
+            <div class="block-header">
+              <div>
+                <h3>3️⃣ Trộn Mẫu Bình Luận Tự Nhiên (Spintax)</h3>
+                <p class="hint">Tự động trộn câu khác nhau &amp; gài link xoay vòng ở bước 2.</p>
+              </div>
+              <button type="button" id="btnToggleNewTemplate" class="btn btn-secondary btn-sm">+ Thêm mẫu</button>
+            </div>
+
+            <!-- Form thêm mẫu mới -->
+            <div id="newTemplateBox" class="new-template-box hidden">
+              <div class="form-group">
+                <input type="text" id="newTplName" placeholder="Tên mẫu (VD: Hỏi thăm review)">
+              </div>
+              <div class="form-group">
+                <textarea id="newTplContent" rows="3" class="textarea-input" placeholder="Dùng {a|b|c} để trộn từ, {product} tên SP, {price} giá, {link} link rút gọn"></textarea>
+              </div>
+              <div style="display: flex; gap: 8px; justify-content: flex-end;">
+                <button type="button" id="btnSaveTemplate" class="btn btn-primary btn-sm">Lưu mẫu mới</button>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group flex-2">
+                <label for="spinProduct">Tên SP ngắn gọn trong câu:</label>
+                <input type="text" id="spinProduct" placeholder="VD: máy bơm lốp này" value="mẫu này">
+              </div>
+              <div class="form-group flex-1">
+                <label for="spinPrice">Giá / Ưu đãi:</label>
+                <input type="text" id="spinPrice" placeholder="VD: 299k" value="giá tốt">
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="spinTemplateSelect">Chọn mẫu bình luận:</label>
+              <div class="input-with-button">
+                <select id="spinTemplateSelect" class="select-input">
+                  <option value="random">🎲 Ngẫu nhiên tất cả mẫu</option>
+                </select>
+                <button type="button" id="btnDeleteTemplate" class="btn btn-delete" title="Xóa mẫu đang chọn" style="padding: 0 12px;">🗑️</button>
+              </div>
+            </div>
+
+            <button type="button" id="btnSpinAndCopy" class="btn btn-primary btn-block">🎲 Trộn Câu Mới &amp; Copy Ngay</button>
+
+            <div class="form-group" style="margin-top: 14px; margin-bottom: 0;">
+              <label for="spinPreviewOutput">Nội dung vừa trộn (có thể sửa tay trước khi dán):</label>
+              <textarea id="spinPreviewOutput" rows="3" class="textarea-input" placeholder="Bấm nút 'Trộn Câu Mới & Copy Ngay' để sinh bình luận..."></textarea>
+            </div>
+          </div>
+        </div>
+
+        <!-- Khối 4: Lưu lịch sử bài đã comment & Chống spam trùng -->
+        <div class="card seeding-block" style="margin-top: 20px;">
+          <h3>4️⃣ Lưu Lịch Sử Bài Đã Comment (Chống Comment Trùng 2 Lần)</h3>
+          <p class="hint">Dán link bài viết Facebook vừa bình luận để đánh dấu. Nếu gặp lại bài cũ, hệ thống sẽ cảnh báo ngay.</p>
+
+          <div class="form-row">
+            <div class="form-group flex-2">
+              <label for="histPostUrl">Link bài viết Facebook:</label>
+              <input type="url" id="histPostUrl" placeholder="https://www.facebook.com/groups/.../posts/...">
+              <div id="duplicateWarning" class="duplicate-warning hidden"></div>
+            </div>
+            <div class="form-group flex-1">
+              <label for="histNote">Ghi chú (Tên group / Chủ tus):</label>
+              <input type="text" id="histNote" placeholder="VD: Hội Yêu Xe - anh Nam hỏi">
+            </div>
+          </div>
+
+          <div class="history-submit-actions">
+            <button type="button" id="btnSaveHistoryCommented" class="btn btn-primary">✅ Lưu Đã Comment</button>
+            <button type="button" id="btnSaveHistorySkipped" class="btn btn-secondary">⏭️ Đánh Dấu Bỏ Qua</button>
+          </div>
+
+          <div class="table-actions" style="margin-top: 22px;">
+            <div class="stats-counter">
+              Tổng bài đã ghi nhận: <strong id="totalHistory">0</strong>
+            </div>
+            <input type="text" id="histFilterInput" placeholder="🔎 Lọc lịch sử theo từ khóa, link hoặc ghi chú..." style="max-width: 320px; padding: 8px 12px;">
+          </div>
+
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th style="width: 110px;">Trạng thái</th>
+                  <th>Bài viết Facebook</th>
+                  <th style="width: 130px;">Từ khóa</th>
+                  <th style="width: 170px;">Link rút gọn đã dùng</th>
+                  <th>Ghi chú / Nội dung</th>
+                  <th style="width: 115px;">Thời gian</th>
+                  <th style="width: 110px; text-align: center;">Hành động</th>
+                </tr>
+              </thead>
+              <tbody id="seedingHistoryBody">
+                <!-- Render qua JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 
+  <script src="admin-seeding.js"></script>
   <script>
     const authBox = document.getElementById('authBox');
     const mainDashboard = document.getElementById('mainDashboard');
@@ -146,10 +378,13 @@
     // Tabs
     const tabLinksBtn = document.getElementById('tabLinksBtn');
     const tabAffiliatesBtn = document.getElementById('tabAffiliatesBtn');
+    const tabSeedingBtn = document.getElementById('tabSeedingBtn');
     const tabLinksContent = document.getElementById('tabLinksContent');
     const tabAffiliatesContent = document.getElementById('tabAffiliatesContent');
+    const tabSeedingContent = document.getElementById('tabSeedingContent');
     const countLinks = document.getElementById('countLinks');
     const countAffiliates = document.getElementById('countAffiliates');
+    const countSeeding = document.getElementById('countSeeding');
 
     // Link Elements
     const linksTableBody = document.getElementById('linksTableBody');
@@ -168,19 +403,25 @@
     const totalAffiliatesEl = document.getElementById('totalAffiliates');
     const btnRefreshAffiliates = document.getElementById('btnRefreshAffiliates');
 
-    // Tab switching
-    tabLinksBtn.addEventListener('click', () => {
-      tabLinksBtn.classList.add('active');
-      tabAffiliatesBtn.classList.remove('active');
-      tabLinksContent.classList.remove('hidden');
-      tabAffiliatesContent.classList.add('hidden');
-    });
+    window.__adminCachedLinks = [];
+    window.__adminCachedAffiliates = [];
 
-    tabAffiliatesBtn.addEventListener('click', () => {
-      tabAffiliatesBtn.classList.add('active');
-      tabLinksBtn.classList.remove('active');
-      tabAffiliatesContent.classList.remove('hidden');
-      tabLinksContent.classList.add('hidden');
+    // Tab switching
+    const tabs = [
+      { btn: tabLinksBtn, content: tabLinksContent },
+      { btn: tabAffiliatesBtn, content: tabAffiliatesContent },
+      { btn: tabSeedingBtn, content: tabSeedingContent }
+    ];
+
+    tabs.forEach(({ btn, content }) => {
+      btn.addEventListener('click', () => {
+        tabs.forEach(t => {
+          t.btn.classList.remove('active');
+          t.content.classList.add('hidden');
+        });
+        btn.classList.add('active');
+        content.classList.remove('hidden');
+      });
     });
 
     // Check credentials from URL or LocalStorage
@@ -213,13 +454,83 @@
         authBox.classList.add('hidden');
         mainDashboard.classList.remove('hidden');
 
-        renderLinks(data.links || []);
-        loadAffiliates();
+        window.__adminCachedLinks = data.links || [];
+        renderLinks(window.__adminCachedLinks);
+        loadStorageStatus();
+        await loadAffiliates();
+        if (typeof window.initSeedingModule === 'function') {
+          window.initSeedingModule();
+        }
       } catch (err) {
         authError.textContent = 'Lỗi kết nối máy chủ: ' + err.message;
         authError.classList.remove('hidden');
       }
     }
+
+    // ================= TRẠNG THÁI LƯU TRỮ & BACKUP / RESTORE =================
+    async function loadStorageStatus() {
+      const key = localStorage.getItem('admin_secret');
+      const badge = document.getElementById('storageBadge');
+      const hint = document.getElementById('storageHint');
+      const banner = document.getElementById('storageBanner');
+      try {
+        const res = await fetch(`/api/admin/storage-status?secret=${encodeURIComponent(key)}`);
+        const data = await res.json();
+        if (!res.ok) return;
+
+        banner.classList.remove('storage-ok', 'storage-warn');
+        if (data.hasCloudKv || data.mode === 'persistent_dir') {
+          banner.classList.add('storage-ok');
+          badge.textContent = '🟢 Lưu trữ bền vững trên Cloud (' + data.dataDir + ')';
+          hint.textContent = 'An toàn 100% khi up code mới lên GitHub.';
+        } else if (data.isHostedCloud) {
+          banner.classList.add('storage-warn');
+          badge.textContent = '⚠️ Chưa gắn Cloud DB — Dữ liệu tạm trên Container';
+          hint.textContent = 'Hãy gắn Upstash Redis (miễn phí) hoặc tải Backup trước khi up code!';
+        } else {
+          banner.classList.add('storage-ok');
+          badge.textContent = '💾 Lưu cục bộ (' + data.dataDir + ')';
+          hint.textContent = 'Mẹo: Bấm Tải Backup để đồng bộ hoặc gắn Upstash Redis khi chạy web thật.';
+        }
+      } catch (e) {}
+    }
+
+    document.getElementById('btnExportBackup').addEventListener('click', () => {
+      const key = localStorage.getItem('admin_secret');
+      window.location.href = `/api/admin/backup?secret=${encodeURIComponent(key)}`;
+    });
+
+    const restoreFileInput = document.getElementById('restoreFileInput');
+    document.getElementById('btnTriggerRestore').addEventListener('click', () => {
+      restoreFileInput.click();
+    });
+
+    restoreFileInput.addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      try {
+        const raw = await file.text();
+        const parsed = JSON.parse(raw);
+        if (!confirm(`Khôi phục dữ liệu từ file "${file.name}"? (Sẽ ghi đè danh sách hiện tại)`)) {
+          restoreFileInput.value = '';
+          return;
+        }
+        const key = localStorage.getItem('admin_secret');
+        const res = await fetch(`/api/admin/restore?secret=${encodeURIComponent(key)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(parsed)
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Khôi phục thất bại');
+        alert(`Khôi phục thành công: ${data.linksCount} link, ${data.affiliatesCount} sản phẩm trang chủ, ${data.historyCount} lịch sử seeding!`);
+        authenticate(key);
+      } catch (err) {
+        alert('Lỗi đọc/khôi phục file backup: ' + err.message);
+      } finally {
+        restoreFileInput.value = '';
+      }
+    });
 
     // ================= XỬ LÝ LINK RÚT GỌN =================
 
@@ -363,12 +674,31 @@
         const res = await fetch(`/api/admin/affiliates?secret=${encodeURIComponent(key)}`);
         const data = await res.json();
         if (res.ok) {
-          renderAffiliates(data.items || []);
+          window.__adminCachedAffiliates = data.items || [];
+          renderAffiliates(window.__adminCachedAffiliates);
+          if (typeof window.refreshSeedingQuickSelect === 'function') {
+            window.refreshSeedingQuickSelect();
+          }
         }
       } catch (e) {
         console.error(e);
       }
     }
+
+    window.reloadAdminLinksOnly = async function() {
+      const key = localStorage.getItem('admin_secret');
+      if (!key) return;
+      try {
+        const res = await fetch(`/api/admin/links?secret=${encodeURIComponent(key)}`);
+        const data = await res.json();
+        if (res.ok) {
+          window.__adminCachedLinks = data.links || [];
+          renderLinks(window.__adminCachedLinks);
+        }
+      } catch (e) {
+        console.error(e);
+      }
+    };
 
     function renderAffiliates(items) {
       totalAffiliatesEl.textContent = items.length;
