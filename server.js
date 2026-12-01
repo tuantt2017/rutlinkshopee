@@ -78,6 +78,14 @@ function getBaseUrl(req) {
   return `${proto}://${host}`;
 }
 
+// Chuyển đường dẫn ảnh tương đối thành URL tuyệt đối (bắt buộc cho Facebook og:image)
+function resolveImageUrl(image, baseUrl) {
+  const img = (image || '').trim();
+  if (!img) return `${baseUrl}${scraper.DEFAULT_SHOPEE_IMAGE}`;
+  if (img.startsWith('/')) return `${baseUrl}${img}`;
+  return img;
+}
+
 // Middleware xác thực quyền Admin qua secret query hoặc header
 function requireAdmin(req, res, next) {
   const secret = req.query.secret || req.headers['x-admin-secret'];
@@ -162,15 +170,15 @@ app.post('/api/shorten', async (req, res) => {
       }
     }
 
+    const baseUrl = getBaseUrl(req);
     const newLink = db.createLink({
       code,
       originalUrl,
-      title: title || 'Sản phẩm trên Shopee',
-      image: image || 'https://down-vn.img.susercontent.com/file/vn-11134207-81ztc-msdnt8tog9hm7a@aspect_t2_w1_h1_cffffff',
-      description: description || 'Xem ngay trên Shopee với giá ưu đãi'
+      title: title || 'Sản phẩm chính hãng trên Shopee',
+      image: image || scraper.DEFAULT_SHOPEE_IMAGE,
+      description: description || 'Ưu đãi giá tốt, miễn phí vận chuyển. Xem chi tiết ngay trên Shopee!'
     });
 
-    const baseUrl = getBaseUrl(req);
     return res.json({
       success: true,
       shortCode: newLink.code,
@@ -417,9 +425,9 @@ app.post('/api/admin/rotate-links', requireAdmin, async (req, res) => {
       const record = db.createLink({
         code,
         originalUrl,
-        title: title || 'Sản phẩm trên Shopee',
-        image: image || 'https://down-vn.img.susercontent.com/file/vn-11134207-81ztc-msdnt8tog9hm7a@aspect_t2_w1_h1_cffffff',
-        description: description || 'Xem ngay trên Shopee với giá ưu đãi'
+        title: title || 'Sản phẩm chính hãng trên Shopee',
+        image: image || scraper.DEFAULT_SHOPEE_IMAGE,
+        description: description || 'Ưu đãi giá tốt, miễn phí vận chuyển. Xem chi tiết ngay trên Shopee!'
       });
       createdLinks.push({
         code: record.code,
@@ -595,6 +603,7 @@ app.get('/:code', async (req, res) => {
     if (isBot) {
       const baseUrl = getBaseUrl(req);
       const currentFullUrl = `${baseUrl}/${link.code}`;
+      const ogImageUrl = resolveImageUrl(link.image, baseUrl);
       const html = `<!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -605,19 +614,19 @@ app.get('/:code', async (req, res) => {
   <meta property="og:url" content="${currentFullUrl}" />
   <meta property="og:title" content="${escapeHtml(link.title)}" />
   <meta property="og:description" content="${escapeHtml(link.description)}" />
-  <meta property="og:image" content="${escapeHtml(link.image)}" />
+  <meta property="og:image" content="${escapeHtml(ogImageUrl)}" />
   <meta property="og:image:width" content="600" />
   <meta property="og:image:height" content="600" />
 
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="${escapeHtml(link.title)}" />
   <meta name="twitter:description" content="${escapeHtml(link.description)}" />
-  <meta name="twitter:image" content="${escapeHtml(link.image)}" />
+  <meta name="twitter:image" content="${escapeHtml(ogImageUrl)}" />
 </head>
 <body>
   <h1>${escapeHtml(link.title)}</h1>
   <p>${escapeHtml(link.description)}</p>
-  <img src="${escapeHtml(link.image)}" alt="Thumbnail" />
+  <img src="${escapeHtml(ogImageUrl)}" alt="Thumbnail" />
   <script>
     window.location.replace("${link.originalUrl}");
   </script>

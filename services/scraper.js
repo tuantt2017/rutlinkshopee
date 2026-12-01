@@ -1,17 +1,37 @@
 const axios = require('axios');
 const cheerio = require('cheerio');
 
+const DEFAULT_SHOPEE_IMAGE = '/images/shopee-default.png';
+
+/**
+ * Thử trích xuất tên sản phẩm từ slug URL của Shopee (VD: /Ao-Thun-Nam-i.123.456 -> Ao Thun Nam)
+ */
+function extractTitleFromShopeeSlug(urlStr = '') {
+  try {
+    const parsed = new URL(urlStr);
+    const pathname = decodeURIComponent(parsed.pathname || '');
+    const match = pathname.match(/^\/(.+?)-i\.\d+\.\d+/);
+    if (match && match[1]) {
+      const cleaned = match[1].replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim();
+      if (cleaned.length >= 4) {
+        return cleaned;
+      }
+    }
+  } catch (e) {}
+  return '';
+}
+
 /**
  * Trích xuất tiêu đề, ảnh và mô tả từ link Shopee hoặc bất kỳ trang web nào
- * Đảm bảo timeout nhanh (tối đa 4 giây) để không làm treo server trên môi trường cloud
+ * Đảm bảo timeout nhanh để không làm treo server trên môi trường cloud
  */
 async function extractMetadata(targetUrl) {
   const fallback = {
     success: false,
     finalUrl: targetUrl,
-    title: 'Sản phẩm trên Shopee',
-    image: 'https://down-vn.img.susercontent.com/file/vn-11134207-81ztc-msdnt8tog9hm7a@aspect_t2_w1_h1_cffffff',
-    description: 'Xem ngay sản phẩm chính hãng, giá ưu đãi trên Shopee'
+    title: 'Sản phẩm chính hãng trên Shopee',
+    image: DEFAULT_SHOPEE_IMAGE,
+    description: 'Ưu đãi giá tốt, miễn phí vận chuyển. Xem chi tiết ngay trên Shopee!'
   };
 
   try {
@@ -40,6 +60,8 @@ async function extractMetadata(targetUrl) {
     } catch (fetchErr) {
       console.warn('[Scraper] Mở link ban đầu:', fetchErr.message);
     }
+
+    const slugTitle = extractTitleFromShopeeSlug(finalUrl) || extractTitleFromShopeeSlug(url);
 
     // Bước 2: Tìm shopid và itemid
     let shopid = null;
@@ -95,9 +117,9 @@ async function extractMetadata(targetUrl) {
           return {
             success: true,
             finalUrl,
-            title: title || 'Sản phẩm trên Shopee',
-            image: image || fallback.image,
-            description: description || 'Xem ngay trên Shopee với giá ưu đãi'
+            title: title || slugTitle || fallback.title,
+            image: image || DEFAULT_SHOPEE_IMAGE,
+            description: description || fallback.description
           };
         }
       } catch (uniErr) {
@@ -106,7 +128,7 @@ async function extractMetadata(targetUrl) {
     }
 
     // Bước 4: Fallback quét thẻ meta từ HTML ban đầu
-    if (initialHtml) {
+    if (initialHtml && typeof initialHtml === 'string') {
       const $ = cheerio.load(initialHtml);
       let title = $('meta[property="og:title"]').attr('content') ||
                   $('meta[name="twitter:title"]').attr('content') ||
@@ -130,14 +152,18 @@ async function extractMetadata(targetUrl) {
         return {
           success: true,
           finalUrl,
-          title: title || fallback.title,
-          image: image || fallback.image,
+          title: title || slugTitle || fallback.title,
+          image: image || DEFAULT_SHOPEE_IMAGE,
           description: description || fallback.description
         };
       }
     }
 
-    return fallback;
+    return {
+      ...fallback,
+      finalUrl,
+      title: slugTitle || fallback.title
+    };
   } catch (error) {
     console.warn(`[Scraper] Ngoại lệ:`, error.message);
     return fallback;
@@ -145,5 +171,6 @@ async function extractMetadata(targetUrl) {
 }
 
 module.exports = {
+  DEFAULT_SHOPEE_IMAGE,
   extractMetadata
 };
