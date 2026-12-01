@@ -219,6 +219,15 @@ app.get('/api/admin/links', (req, res) => {
   }
 });
 
+app.delete('/api/admin/links', requireAdmin, (req, res) => {
+  try {
+    const cleared = db.clearAllLinks();
+    return res.json({ success: cleared });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
 app.delete('/api/admin/links/:code', (req, res) => {
   try {
     const secret = req.query.secret || req.headers['x-admin-secret'];

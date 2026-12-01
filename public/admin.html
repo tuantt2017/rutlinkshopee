@@ -59,7 +59,10 @@
             Tổng link: <strong id="totalLinks">0</strong> | 
             Tổng lượt click chuyển hướng: <strong id="totalClicks">0</strong>
           </div>
-          <button type="button" id="btnRefreshLinks" class="btn btn-secondary btn-sm">Làm mới danh sách</button>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button type="button" id="btnRefreshLinks" class="btn btn-secondary btn-sm">Làm mới danh sách</button>
+            <button type="button" id="btnClearAllLinks" class="btn btn-delete">🗑️ Xóa tất cả link</button>
+          </div>
         </div>
 
         <div class="table-responsive">
@@ -486,7 +489,7 @@
         } else if (data.isHostedCloud) {
           banner.classList.add('storage-warn');
           badge.textContent = '⚠️ Chưa gắn Cloud DB — Dữ liệu tạm trên Container';
-          hint.textContent = 'Hãy gắn Upstash Redis (miễn phí) hoặc tải Backup trước khi up code!';
+          hint.textContent = 'Trên Vercel/Cloud, chưa gắn Upstash Redis thì dữ liệu xóa/thêm sẽ tự quay lại bản cũ giữa các phiên!';
         } else {
           banner.classList.add('storage-ok');
           badge.textContent = '💾 Lưu cục bộ (' + data.dataDir + ')';
@@ -536,7 +539,26 @@
 
     btnRefreshLinks.addEventListener('click', () => {
       const key = localStorage.getItem('admin_secret');
-      if (key) authenticate(key);
+      if (key) reloadAdminLinksOnly();
+    });
+
+    document.getElementById('btnClearAllLinks').addEventListener('click', async () => {
+      if (!confirm('Bạn có chắc chắn muốn XÓA TẤT CẢ các link rút gọn trong bảng?')) return;
+      const key = localStorage.getItem('admin_secret');
+      try {
+        const res = await fetch(`/api/admin/links?secret=${encodeURIComponent(key)}`, { method: 'DELETE' });
+        if (!res.ok) {
+          const data = await res.json();
+          throw new Error(data.error || 'Không xóa được');
+        }
+        window.__adminCachedLinks = [];
+        renderLinks([]);
+        if (typeof window.refreshSeedingQuickSelect === 'function') {
+          window.refreshSeedingQuickSelect();
+        }
+      } catch (err) {
+        alert('Lỗi: ' + err.message);
+      }
     });
 
     function renderLinks(links) {
@@ -594,8 +616,20 @@
     async function handleDeleteLink(code) {
       if (!confirm(`Xóa mã rút gọn [${code}]?`)) return;
       const key = localStorage.getItem('admin_secret');
-      await fetch(`/api/admin/links/${code}?secret=${encodeURIComponent(key)}`, { method: 'DELETE' });
-      authenticate(key);
+      try {
+        const res = await fetch(`/api/admin/links/${encodeURIComponent(code)}?secret=${encodeURIComponent(key)}`, { method: 'DELETE' });
+        if (!res.ok) {
+          const data = await res.json();
+          throw new Error(data.error || 'Không xóa được link');
+        }
+        window.__adminCachedLinks = (window.__adminCachedLinks || []).filter(
+          l => l.code && l.code.toLowerCase() !== code.toLowerCase()
+        );
+        renderLinks(window.__adminCachedLinks);
+        await reloadAdminLinksOnly();
+      } catch (err) {
+        alert('Lỗi xóa link: ' + err.message);
+      }
     }
 
     // ================= XỬ LÝ SẢN PHẨM AFFILIATE =================

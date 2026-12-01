@@ -347,6 +347,16 @@ function deleteLink(code) {
   }
 }
 
+function clearAllLinks() {
+  try {
+    saveAllLinks([]);
+    return true;
+  } catch (err) {
+    console.error('[Database] Lỗi clearAllLinks:', err.message);
+    return false;
+  }
+}
+
 // ================= QUẢN LÝ SẢN PHẨM TIẾP THỊ LIÊN KẾT (AFFILIATE) =================
 
 function getAllAffiliates() {
@@ -612,6 +622,7 @@ module.exports = {
   createLink,
   incrementClick,
   deleteLink,
+  clearAllLinks,
   getAllAffiliates,
   addAffiliateProduct,
   incrementAffiliateClick,
