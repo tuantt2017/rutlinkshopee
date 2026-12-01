@@ -288,6 +288,85 @@ app.post('/api/admin/affiliates', async (req, res) => {
   }
 });
 
+// Thêm hàng loạt nhiều sản phẩm Affiliate cùng lúc (mỗi dòng 1 link Shopee, hỗ trợ định dạng "link | giá")
+app.post('/api/admin/affiliates/bulk', requireAdmin, async (req, res) => {
+  try {
+    const { lines } = req.body;
+    const rawLines = Array.isArray(lines)
+      ? lines
+      : String(lines || '')
+          .split(/\r?\n/)
+          .map(s => s.trim())
+          .filter(Boolean);
+
+    if (rawLines.length === 0) {
+      return res.status(400).json({ error: 'Vui lòng dán ít nhất 1 link Shopee' });
+    }
+
+    const targets = rawLines.slice(0, 20);
+    const parsed = targets.map(line => {
+      const [urlPart, pricePart] = line.split('|').map(s => s.trim());
+      return {
+        affiliateUrl: urlPart,
+        price: pricePart || 'Ưu đãi Shopee'
+      };
+    });
+
+    // Cào thông tin song song cho tối đa 20 link
+    const extracted = await Promise.all(
+      parsed.map(async entry => {
+        try {
+          const meta = await scraper.extractMetadata(entry.affiliateUrl);
+          return {
+            affiliateUrl: entry.affiliateUrl,
+            price: entry.price,
+            title: meta.title || 'Sản phẩm Shopee',
+            image: meta.image || ''
+          };
+        } catch (e) {
+          return {
+            affiliateUrl: entry.affiliateUrl,
+            price: entry.price,
+            title: 'Sản phẩm Shopee',
+            image: ''
+          };
+        }
+      })
+    );
+
+    // Đảo ngược khi unshift để dòng đầu tiên đứng đầu trang chủ
+    const addedItems = [];
+    for (let i = extracted.length - 1; i >= 0; i--) {
+      const item = db.addAffiliateProduct(extracted[i]);
+      if (item) addedItems.unshift(item);
+    }
+
+    return res.json({ success: true, addedCount: addedItems.length, items: addedItems });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+// Cập nhật thông tin sản phẩm hoặc ghim lên đầu trang chủ
+app.patch('/api/admin/affiliates/:id', requireAdmin, (req, res) => {
+  try {
+    const { id } = req.params;
+    const { moveToTop, title, price, image, affiliateUrl } = req.body;
+
+    if (moveToTop) {
+      const moved = db.moveAffiliateToTop(id);
+      if (!moved) return res.status(404).json({ error: 'Không tìm thấy sản phẩm' });
+      return res.json({ success: true, item: moved });
+    }
+
+    const updated = db.updateAffiliateProduct(id, { title, price, image, affiliateUrl });
+    if (!updated) return res.status(404).json({ error: 'Không tìm thấy sản phẩm' });
+    return res.json({ success: true, item: updated });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
 app.delete('/api/admin/affiliates/:id', (req, res) => {
   try {
     const secret = req.query.secret || req.headers['x-admin-secret'];

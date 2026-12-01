@@ -87,10 +87,24 @@
 
       <!-- ================= TAB 2: QUẢN LÝ SẢN PHẨM TIẾP THỊ SHOPEE ================= -->
       <div id="tabAffiliatesContent" class="hidden">
-        <!-- Form thêm sản phẩm tiếp thị mới -->
+        <!-- Form thêm / sửa sản phẩm tiếp thị -->
         <div class="card add-affiliate-card">
-          <h3>➕ Thêm Sản Phẩm Shopee Hiển Thị Ở Hàng Dưới</h3>
-          <p class="hint">Dán link tiếp thị liên kết (Shopee Affiliate) của bạn để hiển thị gợi ý cho người dùng bấm mua.</p>
+          <div class="block-header">
+            <div>
+              <h3 id="affFormTitle">➕ Thêm Sản Phẩm Shopee Hiển Thị Ở Trang Chủ</h3>
+              <p class="hint">Dán link tiếp thị liên kết (Shopee Affiliate) của bạn để hiển thị gợi ý cho người dùng bấm mua (hiển thị nhiều hàng không giới hạn).</p>
+            </div>
+            <button type="button" id="btnToggleBulkAff" class="btn btn-secondary btn-sm">⚡ Thêm nhiều link cùng lúc</button>
+          </div>
+
+          <!-- Khung thêm hàng loạt nhiều sản phẩm -->
+          <div id="bulkAffiliateBox" class="new-template-box hidden">
+            <label for="bulkAffLines">Dán danh sách link Shopee (mỗi dòng 1 link, có thể kèm giá theo mẫu <code>link | 199.000đ</code>):</label>
+            <textarea id="bulkAffLines" rows="4" class="textarea-input" placeholder="https://s.shopee.vn/abc123 | 199.000đ&#10;https://s.shopee.vn/xyz456 | 89.000đ"></textarea>
+            <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px;">
+              <button type="button" id="btnBulkAddAff" class="btn btn-primary btn-sm">⚡ Tự Lấy Tin &amp; Thêm Tất Cả</button>
+            </div>
+          </div>
           
           <div class="form-row">
             <div class="form-group flex-2">
@@ -117,7 +131,8 @@
             </div>
           </div>
 
-          <div style="text-align: right;">
+          <div style="display: flex; justify-content: flex-end; gap: 8px;">
+            <button type="button" id="btnCancelEditAff" class="btn btn-secondary hidden">Hủy sửa</button>
             <button type="button" id="btnAddAffiliate" class="btn btn-primary">Thêm Sản Phẩm Ngay</button>
           </div>
         </div>
@@ -140,7 +155,7 @@
                   <th style="width: 120px;">Giá / Ưu đãi</th>
                   <th>Link Affiliate Shopee</th>
                   <th style="width: 90px; text-align: center;">Lượt Bấm Mua</th>
-                  <th style="width: 80px; text-align: center;">Hành động</th>
+                  <th style="width: 175px; text-align: center;">Hành động</th>
                 </tr>
               </thead>
               <tbody id="affiliatesTableBody">
@@ -659,6 +674,57 @@
       }
     });
 
+    let editingAffiliateId = null;
+    const affFormTitle = document.getElementById('affFormTitle');
+    const btnCancelEditAff = document.getElementById('btnCancelEditAff');
+    const btnToggleBulkAff = document.getElementById('btnToggleBulkAff');
+    const bulkAffiliateBox = document.getElementById('bulkAffiliateBox');
+    const bulkAffLines = document.getElementById('bulkAffLines');
+    const btnBulkAddAff = document.getElementById('btnBulkAddAff');
+
+    function resetAffiliateForm() {
+      editingAffiliateId = null;
+      affUrl.value = '';
+      affTitle.value = '';
+      affImage.value = '';
+      affPrice.value = '';
+      affFormTitle.textContent = '➕ Thêm Sản Phẩm Shopee Hiển Thị Ở Trang Chủ';
+      btnAddAffiliate.textContent = 'Thêm Sản Phẩm Ngay';
+      btnCancelEditAff.classList.add('hidden');
+    }
+
+    btnCancelEditAff.addEventListener('click', resetAffiliateForm);
+
+    btnToggleBulkAff.addEventListener('click', () => {
+      bulkAffiliateBox.classList.toggle('hidden');
+    });
+
+    btnBulkAddAff.addEventListener('click', async () => {
+      const lines = bulkAffLines.value.trim();
+      if (!lines) return alert('Vui lòng dán ít nhất 1 link Shopee!');
+      const key = localStorage.getItem('admin_secret');
+      btnBulkAddAff.disabled = true;
+      btnBulkAddAff.textContent = 'Đang lấy tin & lưu...';
+      try {
+        const res = await fetch(`/api/admin/affiliates/bulk?secret=${encodeURIComponent(key)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ lines })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Lỗi thêm hàng loạt');
+        bulkAffLines.value = '';
+        bulkAffiliateBox.classList.add('hidden');
+        alert(`Đã tự lấy thông tin và thêm thành công ${data.addedCount} sản phẩm lên trang chủ!`);
+        loadAffiliates();
+      } catch (err) {
+        alert('Lỗi: ' + err.message);
+      } finally {
+        btnBulkAddAff.disabled = false;
+        btnBulkAddAff.textContent = '⚡ Tự Lấy Tin & Thêm Tất Cả';
+      }
+    });
+
     btnAddAffiliate.addEventListener('click', async () => {
       const url = affUrl.value.trim();
       if (!url) return alert('Vui lòng nhập link Shopee Affiliate!');
@@ -668,8 +734,12 @@
       btnAddAffiliate.textContent = 'Đang lưu...';
 
       try {
-        const res = await fetch(`/api/admin/affiliates?secret=${encodeURIComponent(key)}`, {
-          method: 'POST',
+        const endpoint = editingAffiliateId
+          ? `/api/admin/affiliates/${encodeURIComponent(editingAffiliateId)}?secret=${encodeURIComponent(key)}`
+          : `/api/admin/affiliates?secret=${encodeURIComponent(key)}`;
+
+        const res = await fetch(endpoint, {
+          method: editingAffiliateId ? 'PATCH' : 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             affiliateUrl: url,
@@ -681,22 +751,19 @@
 
         const data = await res.json();
         if (!res.ok) {
-          alert(data.error || 'Có lỗi khi thêm sản phẩm');
+          alert(data.error || 'Có lỗi khi lưu sản phẩm');
           return;
         }
 
-        // Reset form
-        affUrl.value = '';
-        affTitle.value = '';
-        affImage.value = '';
-        affPrice.value = '';
-        alert('Đã thêm sản phẩm thành công!');
+        const wasEditing = Boolean(editingAffiliateId);
+        resetAffiliateForm();
+        alert(wasEditing ? 'Đã cập nhật sản phẩm thành công!' : 'Đã thêm sản phẩm thành công!');
         loadAffiliates();
       } catch (e) {
         alert('Lỗi: ' + e.message);
       } finally {
         btnAddAffiliate.disabled = false;
-        btnAddAffiliate.textContent = 'Thêm Sản Phẩm Ngay';
+        btnAddAffiliate.textContent = editingAffiliateId ? '💾 Lưu Thay Đổi' : 'Thêm Sản Phẩm Ngay';
       }
     });
 
@@ -743,7 +810,7 @@
         return;
       }
 
-      affiliatesTableBody.innerHTML = items.map(item => `
+      affiliatesTableBody.innerHTML = items.map((item, idx) => `
         <tr>
           <td>
             ${item.image ? `<img src="${item.image}" class="table-thumb" alt="Product">` : '<div class="table-no-thumb">No img</div>'}
@@ -762,17 +829,43 @@
           <td style="text-align: center;">
             <span class="click-badge">${item.clicks || 0}</span>
           </td>
-          <td style="text-align: center;">
-            <button class="btn-delete" onclick="handleDeleteAffiliate('${item.id}')">Xóa</button>
+          <td style="text-align: center; white-space: nowrap;">
+            ${idx > 0 ? `<button type="button" class="btn-secondary btn-sm" style="padding: 4px 8px; font-size: 0.75rem;" onclick="handlePinAffiliate('${item.id}')" title="Đưa lên đầu trang chủ">⬆️</button>` : ''}
+            <button type="button" class="btn-secondary btn-sm" style="padding: 4px 8px; font-size: 0.75rem;" onclick="handleEditAffiliate('${item.id}')">Sửa</button>
+            <button type="button" class="btn-delete" style="padding: 4px 8px; font-size: 0.75rem;" onclick="handleDeleteAffiliate('${item.id}')">Xóa</button>
           </td>
         </tr>
       `).join('');
     }
 
-    window.handleDeleteAffiliate = async function(id) {
-      if (!confirm('Xóa sản phẩm này khỏi hàng dưới trang chủ?')) return;
+    window.handleEditAffiliate = function(id) {
+      const item = (window.__adminCachedAffiliates || []).find(i => i.id === id);
+      if (!item) return;
+      editingAffiliateId = id;
+      affUrl.value = item.affiliateUrl || '';
+      affTitle.value = item.title || '';
+      affImage.value = item.image || '';
+      affPrice.value = item.price || '';
+      affFormTitle.textContent = '✏️ Chỉnh Sửa Sản Phẩm Trang Chủ';
+      btnAddAffiliate.textContent = '💾 Lưu Thay Đổi';
+      btnCancelEditAff.classList.remove('hidden');
+      affUrl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    };
+
+    window.handlePinAffiliate = async function(id) {
       const key = localStorage.getItem('admin_secret');
-      await fetch(`/api/admin/affiliates/${id}?secret=${encodeURIComponent(key)}`, { method: 'DELETE' });
+      await fetch(`/api/admin/affiliates/${encodeURIComponent(id)}?secret=${encodeURIComponent(key)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ moveToTop: true })
+      });
+      loadAffiliates();
+    };
+
+    window.handleDeleteAffiliate = async function(id) {
+      if (!confirm('Xóa sản phẩm này khỏi trang chủ?')) return;
+      const key = localStorage.getItem('admin_secret');
+      await fetch(`/api/admin/affiliates/${encodeURIComponent(id)}?secret=${encodeURIComponent(key)}`, { method: 'DELETE' });
       loadAffiliates();
     };
   </script>

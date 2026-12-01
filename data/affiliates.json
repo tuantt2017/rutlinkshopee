@@ -27,10 +27,10 @@
     "createdAt": "2026-11-30T09:06:00.000Z"
   },
   {
-    "id": "aff_powerbank",
-    "title": "Sạc Dự Phòng 20.000mAh Sạc Nhanh 22.5W Màn Hình LED Hiển Thị Dung Lượng Pin",
-    "price": "249.000đ",
-    "image": "https://images.unsplash.com/photo-1609592807664-884812a647e3?w=500&auto=format&fit=crop&q=80",
+    "id": "aff_keyboard_mech",
+    "title": "Bàn Phím Cơ Gaming Có Đèn LED RGB Nhiều Chế Độ Gõ Êm Chống Nước",
+    "price": "349.000đ",
+    "image": "https://images.unsplash.com/photo-1587829741301-dc798b83add3?w=500&auto=format&fit=crop&q=80",
     "affiliateUrl": "https://shopee.vn",
     "clicks": 11,
     "createdAt": "2026-11-30T09:08:00.000Z"
@@ -43,5 +43,14 @@
     "affiliateUrl": "https://shopee.vn",
     "clicks": 7,
     "createdAt": "2026-11-30T09:10:00.000Z"
+  },
+  {
+    "id": "aff_smartwatch",
+    "title": "Đồng Hồ Thông Minh Nghe Gọi Trực Tiếp Đo Nhịp Tim Pin 7 Ngày Chống Nước IP68",
+    "price": "279.000đ",
+    "image": "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=500&auto=format&fit=crop&q=80",
+    "affiliateUrl": "https://shopee.vn",
+    "clicks": 15,
+    "createdAt": "2026-11-30T09:12:00.000Z"
   }
 ]

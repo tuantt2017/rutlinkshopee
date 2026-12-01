@@ -437,6 +437,43 @@ function deleteAffiliateProduct(id) {
   }
 }
 
+function updateAffiliateProduct(id, { title, price, image, affiliateUrl }) {
+  try {
+    const items = getAllAffiliates();
+    const idx = items.findIndex(i => i.id === id);
+    if (idx < 0) return null;
+
+    const current = items[idx];
+    items[idx] = {
+      ...current,
+      title: title !== undefined && title !== '' ? title.trim() : current.title,
+      price: price !== undefined && price !== '' ? price.trim() : current.price,
+      image: image !== undefined ? image.trim() : current.image,
+      affiliateUrl: affiliateUrl !== undefined && affiliateUrl !== '' ? affiliateUrl.trim() : current.affiliateUrl
+    };
+    saveAllAffiliates(items);
+    return items[idx];
+  } catch (err) {
+    console.error('[Database] Lỗi updateAffiliateProduct:', err.message);
+    return null;
+  }
+}
+
+function moveAffiliateToTop(id) {
+  try {
+    const items = getAllAffiliates();
+    const idx = items.findIndex(i => i.id === id);
+    if (idx < 0) return null;
+    const [target] = items.splice(idx, 1);
+    items.unshift(target);
+    saveAllAffiliates(items);
+    return target;
+  } catch (err) {
+    console.error('[Database] Lỗi moveAffiliateToTop:', err.message);
+    return null;
+  }
+}
+
 // ================= QUẢN LÝ CÔNG CỤ SEEDING =================
 
 function normalizePostUrl(rawUrl = '') {
@@ -627,6 +664,8 @@ module.exports = {
   addAffiliateProduct,
   incrementAffiliateClick,
   deleteAffiliateProduct,
+  updateAffiliateProduct,
+  moveAffiliateToTop,
   getSeedingData,
   normalizePostUrl,
   addSeedingTemplate,

@@ -21,6 +21,11 @@ const btnFbDebugger = document.getElementById('btnFbDebugger');
 
 const affiliateSection = document.getElementById('affiliateSection');
 const affiliateGrid = document.getElementById('affiliateGrid');
+const affiliateTotalBadge = document.getElementById('affiliateTotalBadge');
+const affiliateSearchInput = document.getElementById('affiliateSearchInput');
+const affiliateEmptyFilter = document.getElementById('affiliateEmptyFilter');
+const affiliateShowMoreWrap = document.getElementById('affiliateShowMoreWrap');
+const btnShowMoreAffiliates = document.getElementById('btnShowMoreAffiliates');
 
 // Cập nhật tiền tố domain trên giao diện
 domainPrefix.textContent = `${window.location.host}/`;
@@ -175,32 +180,21 @@ btnCopy.addEventListener('click', () => {
 
 // ================= TẢI SẢN PHẨM TIẾP THỊ LIÊN KẾT (AFFILIATE) =================
 
+const INITIAL_AFFILIATE_LIMIT = 18;
+let allAffiliateItems = [];
+let showAllAffiliates = false;
+
 async function loadAffiliateProducts() {
   try {
     const res = await fetch('/api/affiliates');
     const data = await res.json();
 
-    if (data.success && data.items && data.items.length > 0) {
-      affiliateGrid.innerHTML = data.items.map(item => `
-        <div class="product-card" onclick="handleAffiliateClick('${item.id}', '${item.affiliateUrl}')">
-          <div class="product-thumb">
-            <img 
-              src="${item.image || 'https://down-vn.img.susercontent.com/file/vn-11134207-81ztc-msdnt8tog9hm7a@aspect_t2_w1_h1_cffffff'}" 
-              alt="${escapeHtml(item.title)}" 
-              loading="lazy"
-              onerror="this.onerror=null; this.src='https://down-vn.img.susercontent.com/file/vn-11134207-81ztc-msdnt8tog9hm7a@aspect_t2_w1_h1_cffffff';"
-            >
-          </div>
-          <div class="product-details">
-            <h4 class="product-name" title="${escapeHtml(item.title)}">${escapeHtml(item.title)}</h4>
-            <div class="product-bottom">
-              <span class="product-price">${escapeHtml(item.price)}</span>
-              <button class="btn-buy">Mua ngay ↗</button>
-            </div>
-          </div>
-        </div>
-      `).join('');
-
+    if (data.success && Array.isArray(data.items) && data.items.length > 0) {
+      allAffiliateItems = data.items;
+      if (affiliateTotalBadge) {
+        affiliateTotalBadge.textContent = allAffiliateItems.length;
+      }
+      renderAffiliateGrid();
       affiliateSection.classList.remove('hidden');
     } else {
       affiliateSection.classList.add('hidden');
@@ -210,10 +204,85 @@ async function loadAffiliateProducts() {
   }
 }
 
-window.handleAffiliateClick = function(id, url) {
-  fetch(`/api/affiliates/${id}/click`, { method: 'POST' }).catch(() => {});
-  window.open(url, '_blank', 'noopener,noreferrer');
-};
+function renderAffiliateGrid() {
+  const keyword = (affiliateSearchInput ? affiliateSearchInput.value : '').trim().toLowerCase();
+  const filtered = keyword
+    ? allAffiliateItems.filter(item =>
+        (item.title || '').toLowerCase().includes(keyword) ||
+        (item.price || '').toLowerCase().includes(keyword)
+      )
+    : allAffiliateItems;
+
+  if (filtered.length === 0) {
+    affiliateGrid.innerHTML = '';
+    if (affiliateEmptyFilter) affiliateEmptyFilter.classList.remove('hidden');
+    if (affiliateShowMoreWrap) affiliateShowMoreWrap.classList.add('hidden');
+    return;
+  }
+
+  if (affiliateEmptyFilter) affiliateEmptyFilter.classList.add('hidden');
+
+  const visibleItems =
+    showAllAffiliates || keyword
+      ? filtered
+      : filtered.slice(0, INITIAL_AFFILIATE_LIMIT);
+
+  affiliateGrid.innerHTML = visibleItems
+    .map(
+      item => `
+        <div class="product-card" data-id="${escapeHtml(item.id)}" data-url="${escapeHtml(item.affiliateUrl)}">
+          <div class="product-thumb">
+            <img 
+              src="${escapeHtml(item.image || 'https://down-vn.img.susercontent.com/file/vn-11134207-81ztc-msdnt8tog9hm7a@aspect_t2_w1_h1_cffffff')}" 
+              alt="${escapeHtml(item.title)}" 
+              loading="lazy"
+              onerror="this.onerror=null; this.src='https://down-vn.img.susercontent.com/file/vn-11134207-81ztc-msdnt8tog9hm7a@aspect_t2_w1_h1_cffffff';"
+            >
+          </div>
+          <div class="product-details">
+            <h4 class="product-name" title="${escapeHtml(item.title)}">${escapeHtml(item.title)}</h4>
+            <div class="product-bottom">
+              <span class="product-price">${escapeHtml(item.price)}</span>
+              <button type="button" class="btn-buy">Mua ngay ↗</button>
+            </div>
+          </div>
+        </div>
+      `
+    )
+    .join('');
+
+  if (affiliateShowMoreWrap && btnShowMoreAffiliates) {
+    const remaining = filtered.length - visibleItems.length;
+    if (remaining > 0) {
+      btnShowMoreAffiliates.textContent = `Xem thêm ${remaining} sản phẩm khác ↓`;
+      affiliateShowMoreWrap.classList.remove('hidden');
+    } else {
+      affiliateShowMoreWrap.classList.add('hidden');
+    }
+  }
+}
+
+affiliateGrid.addEventListener('click', (e) => {
+  const card = e.target.closest('.product-card');
+  if (!card) return;
+  const id = card.getAttribute('data-id');
+  const url = card.getAttribute('data-url');
+  if (id && url) {
+    fetch(`/api/affiliates/${encodeURIComponent(id)}/click`, { method: 'POST' }).catch(() => {});
+    window.open(url, '_blank', 'noopener,noreferrer');
+  }
+});
+
+if (affiliateSearchInput) {
+  affiliateSearchInput.addEventListener('input', renderAffiliateGrid);
+}
+
+if (btnShowMoreAffiliates) {
+  btnShowMoreAffiliates.addEventListener('click', () => {
+    showAllAffiliates = true;
+    renderAffiliateGrid();
+  });
+}
 
 function escapeHtml(str) {
   if (!str) return '';

@@ -99,12 +99,26 @@
   <!-- Khung sản phẩm tiếp thị liên kết Shopee mở rộng chiều rộng -->
   <div class="container-wide">
     <section id="affiliateSection" class="affiliate-section hidden">
-      <div class="section-title-wrap">
-        <h2>🔥 Sản Phẩm Shopee Nổi Bật Hôm Nay</h2>
-        <p>Ưu đãi giá tốt, miễn phí vận chuyển trên Shopee</p>
+      <div class="affiliate-toolbar">
+        <div class="section-title-wrap">
+          <h2>🔥 Sản Phẩm Shopee Nổi Bật Hôm Nay <span id="affiliateTotalBadge" class="affiliate-count-badge">0</span></h2>
+          <p>Ưu đãi giá tốt, miễn phí vận chuyển trên Shopee</p>
+        </div>
+        <div class="affiliate-search-wrap">
+          <input type="text" id="affiliateSearchInput" placeholder="🔎 Tìm nhanh sản phẩm..." autocomplete="off">
+        </div>
       </div>
+
       <div id="affiliateGrid" class="affiliate-grid">
         <!-- Render danh sách sản phẩm qua JavaScript -->
+      </div>
+
+      <div id="affiliateEmptyFilter" class="affiliate-empty hidden">
+        Không tìm thấy sản phẩm phù hợp với từ khóa bạn nhập.
+      </div>
+
+      <div id="affiliateShowMoreWrap" class="show-more-wrap hidden">
+        <button type="button" id="btnShowMoreAffiliates" class="btn btn-secondary">Xem thêm sản phẩm ↓</button>
       </div>
     </section>
 

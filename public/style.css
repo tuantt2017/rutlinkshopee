@@ -31,7 +31,7 @@ body {
 }
 
 .container-wide {
-  max-width: 1200px;
+  max-width: 1360px;
   margin: 0 auto;
 }
 
@@ -333,16 +333,37 @@ input:focus {
   border-top: 1px dashed #e2e8f0;
 }
 
+.affiliate-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 22px;
+}
+
 .section-title-wrap {
-  text-align: center;
-  margin-bottom: 24px;
+  text-align: left;
+  margin-bottom: 0;
 }
 
 .section-title-wrap h2 {
   font-size: 1.45rem;
   font-weight: 700;
   color: #0f172a;
-  margin-bottom: 6px;
+  margin-bottom: 4px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.affiliate-count-badge {
+  background: #ffebe7;
+  color: var(--primary);
+  font-size: 0.85rem;
+  font-weight: 700;
+  padding: 2px 10px;
+  border-radius: 20px;
 }
 
 .section-title-wrap p {
@@ -350,10 +371,35 @@ input:focus {
   color: var(--text-muted);
 }
 
+.affiliate-search-wrap {
+  width: 280px;
+  max-width: 100%;
+}
+
+.affiliate-search-wrap input {
+  padding: 10px 14px;
+  font-size: 0.9rem;
+  background: #fff;
+}
+
 .affiliate-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 20px;
+  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+  gap: 16px;
+}
+
+.affiliate-empty {
+  text-align: center;
+  padding: 32px 16px;
+  color: var(--text-muted);
+  background: #fff;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+}
+
+.show-more-wrap {
+  text-align: center;
+  margin-top: 24px;
 }
 
 .product-card {
