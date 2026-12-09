@@ -14,13 +14,15 @@ const HAS_CLOUD_KV = Boolean(KV_URL && KV_TOKEN);
 const KV_KEYS = {
   links: 'splink:links',
   affiliates: 'splink:affiliates',
-  seeding: 'splink:seeding'
+  seeding: 'splink:seeding',
+  settings: 'splink:settings'
 };
 
 let DB_DIR = CONFIGURED_DATA_DIR || BUNDLED_DATA_DIR;
 let LINKS_FILE = path.join(DB_DIR, 'links.json');
 let AFFILIATE_FILE = path.join(DB_DIR, 'affiliates.json');
 let SEEDING_FILE = path.join(DB_DIR, 'seeding.json');
+let SETTINGS_FILE = path.join(DB_DIR, 'settings.json');
 let storageMode = HAS_CLOUD_KV
   ? 'cloud_kv'
   : CONFIGURED_DATA_DIR
@@ -75,8 +77,20 @@ if (!Array.isArray(memLinks)) memLinks = [];
 let memAffiliates = readBundledJson('affiliates.json', []);
 if (!Array.isArray(memAffiliates)) memAffiliates = [];
 
+function createDefaultSettings() {
+  return {
+    popupEnabled: true,
+    popupDelaySeconds: 4,
+    popupCooldownMinutes: 0,
+    popupHeadline: '🔥 Gợi ý Deal Hot Shopee Hôm Nay'
+  };
+}
+
 let memSeeding = readBundledJson('seeding.json', createDefaultSeedingState());
 if (!memSeeding || typeof memSeeding !== 'object') memSeeding = createDefaultSeedingState();
+
+let memSettings = readBundledJson('settings.json', createDefaultSettings());
+if (!memSettings || typeof memSettings !== 'object') memSettings = createDefaultSettings();
 
 let lastCloudSyncAt = 0;
 let syncPromise = null;
@@ -97,6 +111,7 @@ function ensureDb() {
     LINKS_FILE = path.join(DB_DIR, 'links.json');
     AFFILIATE_FILE = path.join(DB_DIR, 'affiliates.json');
     SEEDING_FILE = path.join(DB_DIR, 'seeding.json');
+    SETTINGS_FILE = path.join(DB_DIR, 'settings.json');
 
     try {
       if (!fs.existsSync(DB_DIR)) {
@@ -117,6 +132,9 @@ function ensureDb() {
     }
     if (!fs.existsSync(SEEDING_FILE)) {
       fs.writeFileSync(SEEDING_FILE, JSON.stringify(memSeeding, null, 2), 'utf-8');
+    }
+    if (!fs.existsSync(SETTINGS_FILE)) {
+      fs.writeFileSync(SETTINGS_FILE, JSON.stringify(memSettings, null, 2), 'utf-8');
     }
   } catch (e) {
     if (!HAS_CLOUD_KV) storageMode = 'memory_only';
@@ -185,10 +203,11 @@ async function ensureSynced(force = false) {
 
   syncPromise = (async () => {
     try {
-      const [cloudLinks, cloudAffiliates, cloudSeeding] = await Promise.all([
+      const [cloudLinks, cloudAffiliates, cloudSeeding, cloudSettings] = await Promise.all([
         kvGet(KV_KEYS.links),
         kvGet(KV_KEYS.affiliates),
-        kvGet(KV_KEYS.seeding)
+        kvGet(KV_KEYS.seeding),
+        kvGet(KV_KEYS.settings)
       ]);
 
       if (Array.isArray(cloudLinks)) {
@@ -214,6 +233,12 @@ async function ensureSynced(force = false) {
         };
       } else {
         await kvSet(KV_KEYS.seeding, memSeeding);
+      }
+
+      if (cloudSettings && typeof cloudSettings === 'object') {
+        memSettings = { ...createDefaultSettings(), ...cloudSettings };
+      } else {
+        await kvSet(KV_KEYS.settings, memSettings);
       }
 
       lastCloudSyncAt = Date.now();
@@ -614,6 +639,56 @@ function deleteTargetGroup(id) {
   return data.groups.length !== before;
 }
 
+// ================= CÀI ĐẶT POPUP GỢI Ý DEAL SHOPEE =================
+
+function getSettings() {
+  if (HAS_CLOUD_KV && lastCloudSyncAt > 0) return memSettings;
+  try {
+    ensureDb();
+    if (fs.existsSync(SETTINGS_FILE)) {
+      const raw = fs.readFileSync(SETTINGS_FILE, 'utf-8');
+      const data = JSON.parse(raw);
+      if (data && typeof data === 'object') {
+        memSettings = { ...createDefaultSettings(), ...data };
+        return memSettings;
+      }
+    }
+  } catch (err) {
+    console.warn('[Database] Đọc settings lỗi, sử dụng RAM:', err.message);
+  }
+  return memSettings;
+}
+
+function saveSettings(settings) {
+  memSettings = settings;
+  persistKeyToCloud(KV_KEYS.settings, settings);
+  try {
+    ensureDb();
+    fs.writeFileSync(SETTINGS_FILE, JSON.stringify(settings, null, 2), 'utf-8');
+  } catch (err) {
+    console.warn('[Database] Ghi settings lỗi, sử dụng RAM/Cloud:', err.message);
+  }
+}
+
+function updateSettings(partial = {}) {
+  const current = getSettings();
+  const delayNum = parseInt(partial.popupDelaySeconds, 10);
+  const cooldownNum = parseInt(partial.popupCooldownMinutes, 10);
+
+  const next = {
+    popupEnabled: partial.popupEnabled !== undefined ? Boolean(partial.popupEnabled) : current.popupEnabled,
+    popupDelaySeconds: !Number.isNaN(delayNum) ? Math.min(Math.max(delayNum, 0), 15) : current.popupDelaySeconds,
+    popupCooldownMinutes: !Number.isNaN(cooldownNum) ? Math.min(Math.max(cooldownNum, 0), 120) : current.popupCooldownMinutes,
+    popupHeadline:
+      typeof partial.popupHeadline === 'string' && partial.popupHeadline.trim()
+        ? partial.popupHeadline.trim()
+        : current.popupHeadline
+  };
+
+  saveSettings(next);
+  return next;
+}
+
 // ================= XUẤT / NHẬP BACKUP TOÀN BỘ CẤU HÌNH =================
 
 function exportBackup() {
@@ -621,7 +696,8 @@ function exportBackup() {
     exportedAt: new Date().toISOString(),
     links: getAllLinks(),
     affiliates: getAllAffiliates(),
-    seeding: getSeedingData()
+    seeding: getSeedingData(),
+    settings: getSettings()
   };
 }
 
@@ -642,6 +718,9 @@ function importBackup(payload) {
       history: Array.isArray(payload.seeding.history) ? payload.seeding.history : current.history,
       groups: Array.isArray(payload.seeding.groups) ? payload.seeding.groups : current.groups
     });
+  }
+  if (payload.settings && typeof payload.settings === 'object') {
+    updateSettings(payload.settings);
   }
   return {
     linksCount: getAllLinks().length,
@@ -675,6 +754,8 @@ module.exports = {
   deleteSeedingHistory,
   addTargetGroup,
   deleteTargetGroup,
+  getSettings,
+  updateSettings,
   exportBackup,
   importBackup
 };

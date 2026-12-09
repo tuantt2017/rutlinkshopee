@@ -191,13 +191,14 @@ app.post('/api/shorten', async (req, res) => {
   }
 });
 
-// 3. API Công khai: Lấy danh sách sản phẩm Tiếp thị liên kết (Affiliate)
+// 3. API Công khai: Lấy danh sách sản phẩm Tiếp thị liên kết (Affiliate) + Cấu hình Popup Deal
 app.get('/api/affiliates', (req, res) => {
   try {
     const items = db.getAllAffiliates();
-    return res.json({ success: true, items });
+    const popupSettings = db.getSettings();
+    return res.json({ success: true, items, popupSettings });
   } catch (err) {
-    return res.json({ success: true, items: [] });
+    return res.json({ success: true, items: [], popupSettings: db.getSettings() });
   }
 });
 
@@ -545,7 +546,24 @@ app.delete('/api/admin/seeding/groups/:id', requireAdmin, (req, res) => {
   }
 });
 
-// ================= TRẠNG THÁI LƯU TRỮ & BACKUP/RESTORE =================
+// ================= CÀI ĐẶT POPUP & TRẠNG THÁI LƯU TRỮ / BACKUP =================
+
+app.get('/api/admin/settings', requireAdmin, (req, res) => {
+  try {
+    return res.json({ success: true, settings: db.getSettings() });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/admin/settings', requireAdmin, (req, res) => {
+  try {
+    const settings = db.updateSettings(req.body);
+    return res.json({ success: true, settings });
+  } catch (err) {
+    return res.status(400).json({ error: err.message });
+  }
+});
 
 app.get('/api/admin/storage-status', requireAdmin, (req, res) => {
   try {

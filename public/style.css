@@ -963,4 +963,143 @@ input:focus {
   flex-wrap: wrap;
 }
 
+/* ================= POPUP DEAL SHOPEE (3-5 GIÂY) ================= */
+.deal-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.6);
+  backdrop-filter: blur(3px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 9999;
+}
+
+.deal-modal-card {
+  width: 100%;
+  max-width: 460px;
+  background: #fff;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+  border: 1px solid #fed7aa;
+  animation: dealModalPop 0.2s ease-out;
+}
+
+@keyframes dealModalPop {
+  from { opacity: 0; transform: scale(0.94); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.deal-modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 18px;
+  background: linear-gradient(90deg, #fff7ed, #ffedd5);
+  border-bottom: 1px solid #fed7aa;
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: #c2410c;
+}
+
+.deal-timer-badge {
+  background: var(--primary);
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 20px;
+  min-width: 42px;
+  text-align: center;
+}
+
+.deal-modal-body {
+  display: flex;
+  gap: 16px;
+  padding: 18px;
+  align-items: center;
+}
+
+.deal-modal-thumb {
+  width: 120px;
+  height: 120px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background: #fff;
+  padding: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.deal-modal-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.deal-modal-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.deal-badge {
+  display: inline-block;
+  background: #ffebe7;
+  color: var(--primary);
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 4px;
+  margin-bottom: 6px;
+}
+
+.deal-modal-info h3 {
+  font-size: 0.98rem;
+  line-height: 1.4;
+  color: #0f172a;
+  margin-bottom: 8px;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.deal-modal-price {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--primary);
+}
+
+.deal-modal-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0 18px 18px;
+}
+
+.deal-btn-view,
+.deal-btn-unlock {
+  width: 100%;
+}
+
+.deal-btn-unlock:disabled {
+  opacity: 0.75;
+  cursor: not-allowed;
+}
+
+.deal-btn-unlock.ready {
+  background: #16a34a;
+  color: #fff;
+}
+
+.deal-btn-unlock.ready:hover {
+  background: #15803d;
+}
+
+
 

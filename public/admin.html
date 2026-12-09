@@ -137,6 +137,47 @@
           </div>
         </div>
 
+        <!-- Cấu hình Popup gợi ý Deal 3-5 giây khi người dùng rút link -->
+        <div class="card add-affiliate-card" style="margin-top: 20px;">
+          <div class="block-header">
+            <div>
+              <h3>⚙️ Cấu Hình Popup Gợi Ý Deal Khi Rút Link (3–5 giây)</h3>
+              <p class="hint">Khi người dùng bấm rút link ở trang chủ, hệ thống sẽ hiện ngẫu nhiên 1 sản phẩm từ kho dưới đây trong vài giây trước khi mở kết quả.</p>
+            </div>
+            <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; margin: 0;">
+              <input type="checkbox" id="cfgPopupEnabled" checked style="width: 18px; height: 18px;">
+              <span>Bật Popup Deal</span>
+            </label>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group flex-2">
+              <label for="cfgPopupHeadline">Tiêu đề Popup:</label>
+              <input type="text" id="cfgPopupHeadline" placeholder="🔥 Gợi ý Deal Hot Shopee Hôm Nay">
+            </div>
+            <div class="form-group flex-1">
+              <label for="cfgPopupDelay">Thời gian hiển thị (giây):</label>
+              <select id="cfgPopupDelay" class="select-input">
+                <option value="3">3 giây (Nhanh)</option>
+                <option value="4" selected>4 giây (Khuyên dùng)</option>
+                <option value="5">5 giây</option>
+              </select>
+            </div>
+            <div class="form-group flex-1">
+              <label for="cfgPopupCooldown">Tần suất hiển thị:</label>
+              <select id="cfgPopupCooldown" class="select-input">
+                <option value="0">Mỗi lần bấm rút link</option>
+                <option value="5">Cách nhau 5 phút / lần</option>
+                <option value="15">Cách nhau 15 phút / lần</option>
+              </select>
+            </div>
+          </div>
+
+          <div style="text-align: right;">
+            <button type="button" id="btnSavePopupSettings" class="btn btn-secondary">💾 Lưu Cài Đặt Popup</button>
+          </div>
+        </div>
+
         <!-- Bảng danh sách sản phẩm tiếp thị đã thêm -->
         <div class="card table-card" style="margin-top: 20px;">
           <div class="table-actions">
@@ -777,6 +818,7 @@
         if (res.ok) {
           window.__adminCachedAffiliates = data.items || [];
           renderAffiliates(window.__adminCachedAffiliates);
+          loadPopupSettings();
           if (typeof window.refreshSeedingQuickSelect === 'function') {
             window.refreshSeedingQuickSelect();
           }
@@ -785,6 +827,48 @@
         console.error(e);
       }
     }
+
+    async function loadPopupSettings() {
+      const key = localStorage.getItem('admin_secret');
+      if (!key) return;
+      try {
+        const res = await fetch(`/api/admin/settings?secret=${encodeURIComponent(key)}`);
+        const data = await res.json();
+        if (res.ok && data.settings) {
+          document.getElementById('cfgPopupEnabled').checked = Boolean(data.settings.popupEnabled);
+          document.getElementById('cfgPopupHeadline').value = data.settings.popupHeadline || '';
+          document.getElementById('cfgPopupDelay').value = String(data.settings.popupDelaySeconds ?? 4);
+          document.getElementById('cfgPopupCooldown').value = String(data.settings.popupCooldownMinutes ?? 0);
+        }
+      } catch (e) {}
+    }
+
+    document.getElementById('btnSavePopupSettings').addEventListener('click', async () => {
+      const key = localStorage.getItem('admin_secret');
+      const btn = document.getElementById('btnSavePopupSettings');
+      btn.disabled = true;
+      btn.textContent = 'Đang lưu...';
+      try {
+        const res = await fetch(`/api/admin/settings?secret=${encodeURIComponent(key)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            popupEnabled: document.getElementById('cfgPopupEnabled').checked,
+            popupHeadline: document.getElementById('cfgPopupHeadline').value.trim(),
+            popupDelaySeconds: parseInt(document.getElementById('cfgPopupDelay').value, 10),
+            popupCooldownMinutes: parseInt(document.getElementById('cfgPopupCooldown').value, 10)
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Lưu thất bại');
+        alert('Đã lưu cấu hình Popup gợi ý Deal thành công!');
+      } catch (err) {
+        alert('Lỗi: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '💾 Lưu Cài Đặt Popup';
+      }
+    });
 
     window.reloadAdminLinksOnly = async function() {
       const key = localStorage.getItem('admin_secret');

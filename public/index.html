@@ -127,6 +127,30 @@
     </footer>
   </div>
 
+  <!-- Modal Popup gợi ý Deal Hot Shopee (3-5 giây) khi tạo link -->
+  <div id="dealPopupModal" class="deal-modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="deal-modal-card">
+      <div class="deal-modal-header">
+        <span id="dealPopupHeadline">🔥 Gợi ý Deal Hot Shopee Hôm Nay</span>
+        <span id="dealPopupCountdownBadge" class="deal-timer-badge">4s</span>
+      </div>
+      <div class="deal-modal-body">
+        <div class="deal-modal-thumb">
+          <img id="dealPopupImg" src="/images/shopee-default.png" alt="Deal Shopee">
+        </div>
+        <div class="deal-modal-info">
+          <span class="deal-badge">Ưu đãi Shopee gợi ý</span>
+          <h3 id="dealPopupTitle">Đang tải sản phẩm...</h3>
+          <div id="dealPopupPrice" class="deal-modal-price">Giá tốt hôm nay</div>
+        </div>
+      </div>
+      <div class="deal-modal-footer">
+        <a id="btnPopupViewDeal" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-primary deal-btn-view">🛍️ Xem Deal Trên Shopee ↗</a>
+        <button type="button" id="btnPopupReceiveLink" class="btn btn-secondary deal-btn-unlock" disabled>⏳ Đang tạo link (4s)...</button>
+      </div>
+    </div>
+  </div>
+
   <script src="app.js"></script>
 </body>
 </html>
