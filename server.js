@@ -221,8 +221,14 @@ app.get('/api/admin/links', (req, res) => {
     if (secret !== ADMIN_SECRET) {
       return res.status(401).json({ error: 'Mật khẩu truy cập Admin không đúng!' });
     }
-    const links = db.getAllLinks();
-    return res.json({ success: true, links });
+    const rawLinks = db.getAllLinks();
+    const todayDate = db.getTodayDateKeyVN();
+    const links = rawLinks.map(link => ({
+      ...link,
+      todayClicks: db.getLinkTodayClicks(link)
+    }));
+    const totalTodayClicks = links.reduce((sum, l) => sum + (l.todayClicks || 0), 0);
+    return res.json({ success: true, todayDate, totalTodayClicks, links });
   } catch (err) {
     return res.status(500).json({ error: err.message });
   }

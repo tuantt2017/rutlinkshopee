@@ -307,6 +307,16 @@ function findByCode(code) {
   return links.find(item => item.code && item.code.toLowerCase() === code.toLowerCase());
 }
 
+function getTodayDateKeyVN(dateInput = new Date()) {
+  const vnTime = new Date(dateInput.getTime() + 7 * 60 * 60 * 1000);
+  return vnTime.toISOString().slice(0, 10);
+}
+
+function getLinkTodayClicks(link) {
+  if (!link || !link.clicksByDate || typeof link.clicksByDate !== 'object') return 0;
+  return link.clicksByDate[getTodayDateKeyVN()] || 0;
+}
+
 function createLink({ code, originalUrl, title, image, description }) {
   try {
     const links = getAllLinks();
@@ -319,6 +329,7 @@ function createLink({ code, originalUrl, title, image, description }) {
       image: image || '',
       description: description || 'Xem chi tiết sản phẩm trên Shopee',
       clicks: 0,
+      clicksByDate: {},
       createdAt: new Date().toISOString()
     };
 
@@ -339,6 +350,7 @@ function createLink({ code, originalUrl, title, image, description }) {
       image: image || '',
       description: description || 'Xem chi tiết sản phẩm trên Shopee',
       clicks: 0,
+      clicksByDate: {},
       createdAt: new Date().toISOString()
     };
   }
@@ -349,7 +361,18 @@ function incrementClick(code) {
     const links = getAllLinks();
     const link = links.find(l => l.code && l.code.toLowerCase() === code.toLowerCase());
     if (link) {
+      const todayKey = getTodayDateKeyVN();
       link.clicks = (link.clicks || 0) + 1;
+      const daily = link.clicksByDate && typeof link.clicksByDate === 'object' ? link.clicksByDate : {};
+      daily[todayKey] = (daily[todayKey] || 0) + 1;
+
+      // Giữ tối đa 14 ngày gần nhất để dữ liệu luôn gọn nhẹ
+      const sortedKeys = Object.keys(daily).sort().slice(-14);
+      const trimmedDaily = {};
+      sortedKeys.forEach(k => {
+        trimmedDaily[k] = daily[k];
+      });
+      link.clicksByDate = trimmedDaily;
       link.lastClickedAt = new Date().toISOString();
       saveAllLinks(links);
     }
@@ -737,6 +760,8 @@ module.exports = {
   findByCode,
   createLink,
   incrementClick,
+  getTodayDateKeyVN,
+  getLinkTodayClicks,
   deleteLink,
   clearAllLinks,
   getAllAffiliates,

@@ -702,6 +702,21 @@ input:focus {
   font-size: 0.85rem;
 }
 
+.click-today-badge {
+  display: inline-block;
+  background: #f1f5f9;
+  color: #64748b;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 12px;
+  font-size: 0.85rem;
+}
+
+.click-today-badge.active {
+  background: #dcfce7;
+  color: #15803d;
+}
+
 .btn-delete {
   background: #fee2e2;
   color: #b91c1c;

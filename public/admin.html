@@ -57,7 +57,8 @@
         <div class="table-actions">
           <div class="stats-counter">
             Tổng link: <strong id="totalLinks">0</strong> | 
-            Tổng lượt click chuyển hướng: <strong id="totalClicks">0</strong>
+            Tổng lượt click: <strong id="totalClicks">0</strong> |
+            🔥 Click mới hôm nay: <strong id="totalTodayClicks" style="color: #16a34a;">0</strong>
           </div>
           <div style="display: flex; gap: 8px; flex-wrap: wrap;">
             <button type="button" id="btnRefreshLinks" class="btn btn-secondary btn-sm">Làm mới danh sách</button>
@@ -73,7 +74,8 @@
                 <th style="width: 140px;">Mã ngắn</th>
                 <th>Sản phẩm / Tiêu đề</th>
                 <th>Link Shopee gốc</th>
-                <th style="width: 90px; text-align: center;">Lượt Click</th>
+                <th style="width: 115px; text-align: center;">Click hôm nay</th>
+                <th style="width: 95px; text-align: center;">Tổng Click</th>
                 <th style="width: 130px;">Ngày tạo</th>
                 <th style="width: 80px; text-align: center;">Xóa</th>
               </tr>
@@ -449,6 +451,7 @@
     const linksTableBody = document.getElementById('linksTableBody');
     const totalLinksEl = document.getElementById('totalLinks');
     const totalClicksEl = document.getElementById('totalClicks');
+    const totalTodayClicksEl = document.getElementById('totalTodayClicks');
     const btnRefreshLinks = document.getElementById('btnRefreshLinks');
 
     // Affiliate Elements
@@ -621,10 +624,12 @@
       totalLinksEl.textContent = links.length;
       countLinks.textContent = links.length;
       const totalClicks = links.reduce((sum, l) => sum + (l.clicks || 0), 0);
+      const totalTodayClicks = links.reduce((sum, l) => sum + (l.todayClicks || 0), 0);
       totalClicksEl.textContent = totalClicks;
+      if (totalTodayClicksEl) totalTodayClicksEl.textContent = totalTodayClicks;
 
       if (links.length === 0) {
-        linksTableBody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding: 30px; color: #888;">Chưa có link nào được tạo.</td></tr>`;
+        linksTableBody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding: 30px; color: #888;">Chưa có link nào được tạo.</td></tr>`;
         return;
       }
 
@@ -632,6 +637,7 @@
 
       linksTableBody.innerHTML = links.map(link => {
         const fullShortUrl = `${baseUrl}/${link.code}`;
+        const todayClicks = link.todayClicks || 0;
         const createdDate = new Date(link.createdAt).toLocaleDateString('vi-VN', {
           hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit'
         });
@@ -656,6 +662,9 @@
               <a href="${link.originalUrl}" target="_blank" class="orig-link" title="${link.originalUrl}">
                 ${link.originalUrl.length > 40 ? link.originalUrl.substring(0, 40) + '...' : link.originalUrl}
               </a>
+            </td>
+            <td style="text-align: center;">
+              <span class="click-today-badge ${todayClicks > 0 ? 'active' : ''}">${todayClicks > 0 ? '+' + todayClicks : '0'}</span>
             </td>
             <td style="text-align: center;">
               <span class="click-badge">${link.clicks || 0}</span>
