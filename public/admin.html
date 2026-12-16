@@ -66,6 +66,27 @@
           </div>
         </div>
 
+        <div class="table-filter-bar">
+          <div class="filter-search-group">
+            <input type="text" id="linkSearchInput" placeholder="🔎 Nhập tên sản phẩm, mã ngắn hoặc link..." autocomplete="off">
+            <button type="button" id="btnSearchLinks" class="btn btn-primary btn-sm">Tìm kiếm</button>
+            <button type="button" id="btnResetLinkFilter" class="btn btn-secondary btn-sm hidden">Xóa lọc</button>
+          </div>
+          <div class="filter-sort-group">
+            <label for="linkSortSelect" class="sort-label">Sắp xếp:</label>
+            <select id="linkSortSelect" class="select-input select-sm">
+              <option value="newest">Mới tạo nhất</option>
+              <option value="today_desc">Click hôm nay (Nhiều → Ít)</option>
+              <option value="today_asc">Click hôm nay (Ít → Nhiều)</option>
+              <option value="total_desc">Tổng lượt click (Nhiều → Ít)</option>
+              <option value="total_asc">Tổng lượt click (Ít → Nhiều)</option>
+            </select>
+            <button type="button" id="btnSortTodayToggle" class="btn btn-secondary btn-sm" title="Sắp xếp nhanh theo Click hôm nay">🔥 Click hôm nay ↕</button>
+            <button type="button" id="btnSortTotalToggle" class="btn btn-secondary btn-sm" title="Sắp xếp nhanh theo Tổng click">📈 Tổng click ↕</button>
+          </div>
+        </div>
+        <div id="linkFilterStatus" class="filter-status-text hidden"></div>
+
         <div class="table-responsive">
           <table class="data-table">
             <thead>
@@ -187,6 +208,23 @@
               Đang hiển thị ngoài trang chủ: <strong id="totalAffiliates">0</strong> sản phẩm
             </div>
             <button type="button" id="btnRefreshAffiliates" class="btn btn-secondary btn-sm">Làm mới</button>
+          </div>
+
+          <div class="table-filter-bar">
+            <div class="filter-search-group">
+              <input type="text" id="affSearchInput" placeholder="🔎 Tìm sản phẩm theo tên hoặc giá..." autocomplete="off">
+              <button type="button" id="btnSearchAffiliates" class="btn btn-primary btn-sm">Tìm kiếm</button>
+              <button type="button" id="btnResetAffFilter" class="btn btn-secondary btn-sm hidden">Xóa lọc</button>
+            </div>
+            <div class="filter-sort-group">
+              <label for="affSortSelect" class="sort-label">Sắp xếp:</label>
+              <select id="affSortSelect" class="select-input select-sm">
+                <option value="default">Thứ tự trang chủ</option>
+                <option value="clicks_desc">Lượt bấm mua (Nhiều → Ít)</option>
+                <option value="clicks_asc">Lượt bấm mua (Ít → Nhiều)</option>
+                <option value="newest">Mới thêm nhất</option>
+              </select>
+            </div>
           </div>
 
           <div class="table-responsive">
@@ -453,6 +491,18 @@
     const totalClicksEl = document.getElementById('totalClicks');
     const totalTodayClicksEl = document.getElementById('totalTodayClicks');
     const btnRefreshLinks = document.getElementById('btnRefreshLinks');
+    const linkSearchInput = document.getElementById('linkSearchInput');
+    const btnSearchLinks = document.getElementById('btnSearchLinks');
+    const btnResetLinkFilter = document.getElementById('btnResetLinkFilter');
+    const linkSortSelect = document.getElementById('linkSortSelect');
+    const btnSortTodayToggle = document.getElementById('btnSortTodayToggle');
+    const btnSortTotalToggle = document.getElementById('btnSortTotalToggle');
+    const linkFilterStatus = document.getElementById('linkFilterStatus');
+
+    const affSearchInput = document.getElementById('affSearchInput');
+    const btnSearchAffiliates = document.getElementById('btnSearchAffiliates');
+    const btnResetAffFilter = document.getElementById('btnResetAffFilter');
+    const affSortSelect = document.getElementById('affSortSelect');
 
     // Affiliate Elements
     const affUrl = document.getElementById('affUrl');
@@ -620,22 +670,109 @@
       }
     });
 
+    function escapeHtmlAdmin(str) {
+      if (str == null) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    function updateSortToggleLabels() {
+      const sort = linkSortSelect.value;
+      btnSortTodayToggle.classList.toggle('btn-sort-active', sort === 'today_desc' || sort === 'today_asc');
+      btnSortTotalToggle.classList.toggle('btn-sort-active', sort === 'total_desc' || sort === 'total_asc');
+      btnSortTodayToggle.textContent =
+        sort === 'today_desc' ? '🔥 Click hôm nay ↓' : sort === 'today_asc' ? '🔥 Click hôm nay ↑' : '🔥 Click hôm nay ↕';
+      btnSortTotalToggle.textContent =
+        sort === 'total_desc' ? '📈 Tổng click ↓' : sort === 'total_asc' ? '📈 Tổng click ↑' : '📈 Tổng click ↕';
+    }
+
+    btnSearchLinks.addEventListener('click', () => renderLinks(window.__adminCachedLinks || []));
+    linkSearchInput.addEventListener('input', () => renderLinks(window.__adminCachedLinks || []));
+    linkSearchInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        renderLinks(window.__adminCachedLinks || []);
+      }
+    });
+    linkSortSelect.addEventListener('change', () => {
+      updateSortToggleLabels();
+      renderLinks(window.__adminCachedLinks || []);
+    });
+    btnSortTodayToggle.addEventListener('click', () => {
+      linkSortSelect.value = linkSortSelect.value === 'today_desc' ? 'today_asc' : 'today_desc';
+      updateSortToggleLabels();
+      renderLinks(window.__adminCachedLinks || []);
+    });
+    btnSortTotalToggle.addEventListener('click', () => {
+      linkSortSelect.value = linkSortSelect.value === 'total_desc' ? 'total_asc' : 'total_desc';
+      updateSortToggleLabels();
+      renderLinks(window.__adminCachedLinks || []);
+    });
+    btnResetLinkFilter.addEventListener('click', () => {
+      linkSearchInput.value = '';
+      linkSortSelect.value = 'newest';
+      updateSortToggleLabels();
+      renderLinks(window.__adminCachedLinks || []);
+    });
+
     function renderLinks(links) {
-      totalLinksEl.textContent = links.length;
-      countLinks.textContent = links.length;
-      const totalClicks = links.reduce((sum, l) => sum + (l.clicks || 0), 0);
-      const totalTodayClicks = links.reduce((sum, l) => sum + (l.todayClicks || 0), 0);
+      const allLinks = Array.isArray(links) ? links : [];
+      totalLinksEl.textContent = allLinks.length;
+      countLinks.textContent = allLinks.length;
+      const totalClicks = allLinks.reduce((sum, l) => sum + (l.clicks || 0), 0);
+      const totalTodayClicks = allLinks.reduce((sum, l) => sum + (l.todayClicks || 0), 0);
       totalClicksEl.textContent = totalClicks;
       if (totalTodayClicksEl) totalTodayClicksEl.textContent = totalTodayClicks;
 
-      if (links.length === 0) {
+      const keyword = (linkSearchInput.value || '').trim().toLowerCase();
+      const sortBy = linkSortSelect.value || 'newest';
+      const hasActiveFilter = Boolean(keyword) || sortBy !== 'newest';
+      btnResetLinkFilter.classList.toggle('hidden', !hasActiveFilter);
+
+      let viewLinks = keyword
+        ? allLinks.filter(l =>
+            (l.title || '').toLowerCase().includes(keyword) ||
+            (l.code || '').toLowerCase().includes(keyword) ||
+            (l.originalUrl || '').toLowerCase().includes(keyword)
+          )
+        : [...allLinks];
+
+      if (sortBy === 'today_desc') {
+        viewLinks.sort((a, b) => (b.todayClicks || 0) - (a.todayClicks || 0) || (b.clicks || 0) - (a.clicks || 0));
+      } else if (sortBy === 'today_asc') {
+        viewLinks.sort((a, b) => (a.todayClicks || 0) - (b.todayClicks || 0) || (a.clicks || 0) - (b.clicks || 0));
+      } else if (sortBy === 'total_desc') {
+        viewLinks.sort((a, b) => (b.clicks || 0) - (a.clicks || 0) || (b.todayClicks || 0) - (a.todayClicks || 0));
+      } else if (sortBy === 'total_asc') {
+        viewLinks.sort((a, b) => (a.clicks || 0) - (b.clicks || 0) || (a.todayClicks || 0) - (b.todayClicks || 0));
+      } else {
+        viewLinks.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+      }
+
+      if (keyword) {
+        linkFilterStatus.textContent = `Tìm thấy ${viewLinks.length} / ${allLinks.length} link khớp với "${linkSearchInput.value.trim()}"`;
+        linkFilterStatus.classList.remove('hidden');
+      } else {
+        linkFilterStatus.classList.add('hidden');
+      }
+
+      if (allLinks.length === 0) {
         linksTableBody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding: 30px; color: #888;">Chưa có link nào được tạo.</td></tr>`;
+        return;
+      }
+
+      if (viewLinks.length === 0) {
+        linksTableBody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding: 30px; color: #888;">Không tìm thấy link nào khớp với từ khóa "${escapeHtmlAdmin(linkSearchInput.value.trim())}".</td></tr>`;
         return;
       }
 
       const baseUrl = window.location.origin;
 
-      linksTableBody.innerHTML = links.map(link => {
+      linksTableBody.innerHTML = viewLinks.map(link => {
         const fullShortUrl = `${baseUrl}/${link.code}`;
         const todayClicks = link.todayClicks || 0;
         const createdDate = new Date(link.createdAt).toLocaleDateString('vi-VN', {
@@ -645,22 +782,22 @@
         return `
           <tr>
             <td>
-              ${link.image ? `<img src="${link.image}" class="table-thumb" alt="Product">` : '<div class="table-no-thumb">No img</div>'}
+              ${link.image ? `<img src="${escapeHtmlAdmin(link.image)}" class="table-thumb" alt="Product">` : '<div class="table-no-thumb">No img</div>'}
             </td>
             <td>
               <div class="table-code">
-                <strong>${link.code}</strong>
-                <button class="btn-copy-code" onclick="navigator.clipboard.writeText('${fullShortUrl}'); alert('Đã sao chép: ${fullShortUrl}')" title="Sao chép">📋</button>
+                <strong>${escapeHtmlAdmin(link.code)}</strong>
+                <button class="btn-copy-code" onclick="navigator.clipboard.writeText('${escapeHtmlAdmin(fullShortUrl)}'); alert('Đã sao chép: ${escapeHtmlAdmin(fullShortUrl)}')" title="Sao chép">📋</button>
               </div>
-              <small><a href="${fullShortUrl}" target="_blank" class="short-link-href">${fullShortUrl}</a></small>
+              <small><a href="${escapeHtmlAdmin(fullShortUrl)}" target="_blank" class="short-link-href">${escapeHtmlAdmin(fullShortUrl)}</a></small>
             </td>
             <td>
-              <div class="product-title-cell" title="${link.title || ''}">${link.title || 'Không có tiêu đề'}</div>
-              <small class="product-desc-cell">${link.description || ''}</small>
+              <div class="product-title-cell" title="${escapeHtmlAdmin(link.title || '')}">${escapeHtmlAdmin(link.title || 'Không có tiêu đề')}</div>
+              <small class="product-desc-cell">${escapeHtmlAdmin(link.description || '')}</small>
             </td>
             <td>
-              <a href="${link.originalUrl}" target="_blank" class="orig-link" title="${link.originalUrl}">
-                ${link.originalUrl.length > 40 ? link.originalUrl.substring(0, 40) + '...' : link.originalUrl}
+              <a href="${escapeHtmlAdmin(link.originalUrl)}" target="_blank" class="orig-link" title="${escapeHtmlAdmin(link.originalUrl)}">
+                ${escapeHtmlAdmin(link.originalUrl.length > 40 ? link.originalUrl.substring(0, 40) + '...' : link.originalUrl)}
               </a>
             </td>
             <td style="text-align: center;">
@@ -671,7 +808,7 @@
             </td>
             <td><small>${createdDate}</small></td>
             <td style="text-align: center;">
-              <button class="btn-delete" onclick="handleDeleteLink('${link.code}')">Xóa</button>
+              <button class="btn-delete" onclick="handleDeleteLink('${escapeHtmlAdmin(link.code)}')">Xóa</button>
             </td>
           </tr>
         `;
@@ -894,38 +1031,80 @@
       }
     };
 
-    function renderAffiliates(items) {
-      totalAffiliatesEl.textContent = items.length;
-      countAffiliates.textContent = items.length;
+    btnSearchAffiliates.addEventListener('click', () => renderAffiliates(window.__adminCachedAffiliates || []));
+    affSearchInput.addEventListener('input', () => renderAffiliates(window.__adminCachedAffiliates || []));
+    affSearchInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        renderAffiliates(window.__adminCachedAffiliates || []);
+      }
+    });
+    affSortSelect.addEventListener('change', () => renderAffiliates(window.__adminCachedAffiliates || []));
+    btnResetAffFilter.addEventListener('click', () => {
+      affSearchInput.value = '';
+      affSortSelect.value = 'default';
+      renderAffiliates(window.__adminCachedAffiliates || []);
+    });
 
-      if (items.length === 0) {
+    function renderAffiliates(items) {
+      const allItems = Array.isArray(items) ? items : [];
+      totalAffiliatesEl.textContent = allItems.length;
+      countAffiliates.textContent = allItems.length;
+
+      const keyword = (affSearchInput.value || '').trim().toLowerCase();
+      const sortBy = affSortSelect.value || 'default';
+      btnResetAffFilter.classList.toggle('hidden', !keyword && sortBy === 'default');
+
+      let viewItems = keyword
+        ? allItems.filter(item =>
+            (item.title || '').toLowerCase().includes(keyword) ||
+            (item.price || '').toLowerCase().includes(keyword)
+          )
+        : [...allItems];
+
+      if (sortBy === 'clicks_desc') {
+        viewItems.sort((a, b) => (b.clicks || 0) - (a.clicks || 0));
+      } else if (sortBy === 'clicks_asc') {
+        viewItems.sort((a, b) => (a.clicks || 0) - (b.clicks || 0));
+      } else if (sortBy === 'newest') {
+        viewItems.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+      }
+
+      if (allItems.length === 0) {
         affiliatesTableBody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding: 30px; color: #888;">Chưa có sản phẩm tiếp thị nào. Hãy dán link thêm sản phẩm ở trên!</td></tr>`;
         return;
       }
 
-      affiliatesTableBody.innerHTML = items.map((item, idx) => `
+      if (viewItems.length === 0) {
+        affiliatesTableBody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding: 30px; color: #888;">Không tìm thấy sản phẩm nào khớp với "${escapeHtmlAdmin(affSearchInput.value.trim())}".</td></tr>`;
+        return;
+      }
+
+      const firstItemId = allItems[0]?.id;
+
+      affiliatesTableBody.innerHTML = viewItems.map(item => `
         <tr>
           <td>
-            ${item.image ? `<img src="${item.image}" class="table-thumb" alt="Product">` : '<div class="table-no-thumb">No img</div>'}
+            ${item.image ? `<img src="${escapeHtmlAdmin(item.image)}" class="table-thumb" alt="Product">` : '<div class="table-no-thumb">No img</div>'}
           </td>
           <td>
-            <div class="product-title-cell" title="${item.title}">${item.title}</div>
+            <div class="product-title-cell" title="${escapeHtmlAdmin(item.title)}">${escapeHtmlAdmin(item.title)}</div>
           </td>
           <td>
-            <strong style="color: var(--primary);">${item.price}</strong>
+            <strong style="color: var(--primary);">${escapeHtmlAdmin(item.price)}</strong>
           </td>
           <td>
-            <a href="${item.affiliateUrl}" target="_blank" class="orig-link" title="${item.affiliateUrl}">
-              ${item.affiliateUrl.length > 40 ? item.affiliateUrl.substring(0, 40) + '...' : item.affiliateUrl}
+            <a href="${escapeHtmlAdmin(item.affiliateUrl)}" target="_blank" class="orig-link" title="${escapeHtmlAdmin(item.affiliateUrl)}">
+              ${escapeHtmlAdmin(item.affiliateUrl.length > 40 ? item.affiliateUrl.substring(0, 40) + '...' : item.affiliateUrl)}
             </a>
           </td>
           <td style="text-align: center;">
             <span class="click-badge">${item.clicks || 0}</span>
           </td>
           <td style="text-align: center; white-space: nowrap;">
-            ${idx > 0 ? `<button type="button" class="btn-secondary btn-sm" style="padding: 4px 8px; font-size: 0.75rem;" onclick="handlePinAffiliate('${item.id}')" title="Đưa lên đầu trang chủ">⬆️</button>` : ''}
-            <button type="button" class="btn-secondary btn-sm" style="padding: 4px 8px; font-size: 0.75rem;" onclick="handleEditAffiliate('${item.id}')">Sửa</button>
-            <button type="button" class="btn-delete" style="padding: 4px 8px; font-size: 0.75rem;" onclick="handleDeleteAffiliate('${item.id}')">Xóa</button>
+            ${item.id !== firstItemId ? `<button type="button" class="btn-secondary btn-sm" style="padding: 4px 8px; font-size: 0.75rem;" onclick="handlePinAffiliate('${escapeHtmlAdmin(item.id)}')" title="Đưa lên đầu trang chủ">⬆️</button>` : ''}
+            <button type="button" class="btn-secondary btn-sm" style="padding: 4px 8px; font-size: 0.75rem;" onclick="handleEditAffiliate('${escapeHtmlAdmin(item.id)}')">Sửa</button>
+            <button type="button" class="btn-delete" style="padding: 4px 8px; font-size: 0.75rem;" onclick="handleDeleteAffiliate('${escapeHtmlAdmin(item.id)}')">Xóa</button>
           </td>
         </tr>
       `).join('');
